@@ -4,8 +4,8 @@
 .. image:: https://img.shields.io/badge/release-1.4.4-blue
     :target: https://pypi.org/project/pdkit/
     
-.. image:: https://circleci.com/gh/pdkit/pdkit.svg?style=shield
-     :target: https://circleci.com/gh/pdkit/pdkit
+.. image:: https://github.com/pdkit/pdkit/actions/workflows/ci.yml/badge.svg
+     :target: https://github.com/pdkit/pdkit/actions/workflows/ci.yml
      
 .. image:: https://readthedocs.org/projects/pdkit/badge/
      :target: https://pdkit.readthedocs.org

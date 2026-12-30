@@ -28,7 +28,6 @@ def readme():
         return f.read()
 
 
-# circleci.py version
 VERSION = get_version()
 
 
@@ -37,8 +36,14 @@ class VerifyVersionCommand(install):
     description = "verify that the git tag matches our version"
 
     def run(self):
-        tag = os.getenv("CIRCLE_TAG")
-        if tag != VERSION:
+        if os.getenv("GITHUB_REF_TYPE") == "tag":
+            tag = os.getenv("GITHUB_REF_NAME")
+        else:
+            tag = os.getenv("GIT_TAG")
+        if not tag:
+            sys.exit("No git tag found in environment (expected GITHUB_REF_NAME or GIT_TAG)")
+        normalized_tag = tag[1:] if tag.startswith("v") else tag
+        if normalized_tag != VERSION:
             info = "Git tag: {0} does not match the version of this app: {1}".format(
                 tag, VERSION
             )
