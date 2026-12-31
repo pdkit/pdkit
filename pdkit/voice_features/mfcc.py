@@ -10,6 +10,41 @@ def _next_pow2(n: int) -> int:
 
 
 def melcepst(s, fs, w=None, nc=12, p=None, n=None, inc=None, fl=0.0, fh=None):
+    """Compute Mel-Frequency Cepstral Coefficients (MFCCs) with optional energy and deltas.
+
+    Matches VOICEBOX ``melcepst`` option flags in ``w``: ``'R'`` (rectangular),
+    ``'N'`` (Hann), default Hamming window, ``'p'`` (power spectrum), ``'0'``
+    (include 0th cepstral coefficient), ``'E'`` (prepend log frame energy),
+    ``'d'`` (append first-order deltas), and ``'D'`` (append delta-deltas).
+
+    Parameters
+    ----------
+    s : array_like
+        One-dimensional audio waveform.
+    fs : float
+        Sampling frequency in Hz.
+    w : str, optional
+        String of VOICEBOX option flags (e.g. ``'E0dD'``).
+    nc : int, optional
+        Number of cepstral coefficients excluding c0 (default: ``12``).
+    p : int, optional
+        Number of Mel filterbank channels (default: ``floor(3 * ln(fs))``).
+    n : int, optional
+        Frame length in samples (default: next power of 2 of ``0.03 * fs``).
+    inc : int, optional
+        Frame hop size in samples (default: ``n // 2``).
+    fl : float, optional
+        Lower frequency bound in Hz or fraction of ``fs`` if ``< 1`` (default: ``0.0``).
+    fh : float, optional
+        Upper frequency bound in Hz or fraction of ``fs`` if ``< 1`` (default: ``fs / 2``).
+
+    Returns
+    -------
+    c : numpy.ndarray
+        MFCC feature matrix of shape ``(n_frames, n_features)``.
+    tc : numpy.ndarray
+        Frame centre sample indices of shape ``(n_frames,)``.
+    """
     s = np.asarray(s, float).reshape(-1)
     w = (w or "").strip()
     if p is None:

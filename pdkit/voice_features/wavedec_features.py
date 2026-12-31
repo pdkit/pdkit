@@ -5,6 +5,31 @@ from pdkit.voice_features.tkeo import compute_tkeo
 
 
 def compute_wavedec_features(data, wname='db8', dec_levels=10, mode='symmetric'):
+    """Extract multi-level discrete wavelet energy, entropy, and TKEO features.
+
+    Performs a multi-level discrete wavelet decomposition (:func:`pywt.wavedec`)
+    on both ``data`` and ``log(|data| + 1e-6)``, computing percentage sub-band
+    energies plus Shannon entropy, log-energy entropy, and TKEO statistics
+    across detail and approximation levels.
+
+    Parameters
+    ----------
+    data : array_like
+        One-dimensional signal (typically an F0 contour).
+    wname : str, optional
+        Wavelet family name supported by PyWavelets (default: ``'db8'``).
+    dec_levels : int, optional
+        Target decomposition depth, capped at :func:`pywt.dwt_max_level` (default: ``10``).
+    mode : str, optional
+        Signal extension mode passed to PyWavelets (default: ``'symmetric'``).
+
+    Returns
+    -------
+    flat_features : numpy.ndarray
+        One-dimensional array of extracted wavelet features.
+    flat_names : list[str]
+        Feature names aligned with ``flat_features``.
+    """
     data = np.asarray(data)
 
     data = data[np.isfinite(data)]
@@ -80,6 +105,26 @@ def compute_wavedec_features(data, wname='db8', dec_levels=10, mode='symmetric')
 
 
 def wavedec(data, wname, level):
+    """Run a MATLAB-compatible 1D multi-level discrete wavelet decomposition.
+
+    Wraps :func:`pywt.wavedec` and packs coefficients into flat ``(C, L)`` arrays.
+
+    Parameters
+    ----------
+    data : array_like
+        One-dimensional input signal.
+    wname : str
+        Wavelet name (e.g. ``'db8'``).
+    level : int
+        Decomposition level.
+
+    Returns
+    -------
+    C : numpy.ndarray
+        Concatenated approximation and detail coefficients.
+    L : numpy.ndarray
+        Segment lengths array ending with ``len(data)``.
+    """
     wavelet = pywt.Wavelet(wname)
     coeffs = pywt.wavedec(data, wavelet, level=level, mode='symmetric')
 
@@ -91,6 +136,22 @@ def wavedec(data, wname, level):
 
 
 def detcoef(C, L, level):
+    """Extract detail wavelet coefficients at a given decomposition level.
+
+    Parameters
+    ----------
+    C : numpy.ndarray
+        Packed wavelet coefficients from :func:`wavedec`.
+    L : numpy.ndarray
+        Bookkeeping length array from :func:`wavedec`.
+    level : int
+        1-indexed detail level to extract.
+
+    Returns
+    -------
+    numpy.ndarray
+        Detail coefficient array at ``level``.
+    """
     n_levels = len(L) - 2
     detail_lengths = L[1:1 + n_levels]
     approx_len = L[0]
@@ -103,10 +164,47 @@ def detcoef(C, L, level):
     return C[start_index:start_index + length]
 
 def appcoef(C, L, *args):
+    """Extract coarsest-level approximation coefficients from a packed ``(C, L)`` wavelet decomposition.
+
+    Parameters
+    ----------
+    C : numpy.ndarray
+        Packed wavelet coefficients from :func:`wavedec`.
+    L : numpy.ndarray
+        Bookkeeping length array from :func:`wavedec`.
+
+    Returns
+    -------
+    numpy.ndarray
+        Approximation coefficient array ``C[:L[0]]``.
+    """
     return C[0:L[0]]
 
 
 def appcoef_at_level(C, L, wname, level, mode='symmetric'):
+    """Reconstruct the approximation signal at a specific decomposition level.
+
+    Zeroes detail coefficients at levels ``1..level`` and reconstructs via
+    :func:`pywt.waverec`.
+
+    Parameters
+    ----------
+    C : numpy.ndarray
+        Packed wavelet coefficients from :func:`wavedec`.
+    L : numpy.ndarray
+        Bookkeeping length array from :func:`wavedec`.
+    wname : str or pywt.Wavelet
+        Wavelet name or :class:`pywt.Wavelet` instance.
+    level : int
+        Target 1-indexed approximation level.
+    mode : str, optional
+        Signal extension mode (default: ``'symmetric'``).
+
+    Returns
+    -------
+    numpy.ndarray
+        Reconstructed approximation signal at ``level``.
+    """
     n_levels = len(L) - 2
     if n_levels <= 0:
         return C
@@ -135,6 +233,22 @@ def appcoef_at_level(C, L, wname, level, mode='symmetric'):
 
 
 def w_energy(C, L):
+    """Compute percentage energies of the approximation and each detail sub-band.
+
+    Parameters
+    ----------
+    C : numpy.ndarray
+        Packed wavelet coefficients from :func:`wavedec`.
+    L : numpy.ndarray
+        Bookkeeping length array from :func:`wavedec`.
+
+    Returns
+    -------
+    ea : float
+        Percentage energy in the coarsest approximation sub-band.
+    ed : list[float]
+        Percentage energy in each detail sub-band (levels ``1..N``).
+    """
     et = np.sum(np.square(C))
     if et == 0:
         return 0.0, [0.0] * (len(L) - 2)
@@ -153,6 +267,23 @@ def w_energy(C, L):
 
 
 def detail_coefficient_expansion(C, L, dec_levels, features, feature_names, prefix):
+    """Append entropy and TKEO statistics for detail levels ``1..dec_levels`` in place.
+
+    Parameters
+    ----------
+    C : numpy.ndarray
+        Packed wavelet coefficients from :func:`wavedec`.
+    L : numpy.ndarray
+        Bookkeeping length array from :func:`wavedec`.
+    dec_levels : int
+        Number of decomposition levels to summarize.
+    features : list
+        Output list to which scalar feature values are appended.
+    feature_names : list[str]
+        Output list to which corresponding feature names are appended.
+    prefix : str
+        Name prefix for generated feature keys.
+    """
     for i in range(1, dec_levels + 1):
         try:
             d = detcoef(C, L, i)
@@ -172,6 +303,25 @@ def detail_coefficient_expansion(C, L, dec_levels, features, feature_names, pref
 
 
 def approx_coefficient_expansion(C, L, dec_levels, wname, features, feature_names, prefix):
+    """Append entropy and TKEO statistics for approximation levels ``1..dec_levels`` in place.
+
+    Parameters
+    ----------
+    C : numpy.ndarray
+        Packed wavelet coefficients from :func:`wavedec`.
+    L : numpy.ndarray
+        Bookkeeping length array from :func:`wavedec`.
+    dec_levels : int
+        Number of decomposition levels to summarize.
+    wname : str
+        Wavelet name used for reconstruction.
+    features : list
+        Output list to which scalar feature values are appended.
+    feature_names : list[str]
+        Output list to which corresponding feature names are appended.
+    prefix : str
+        Name prefix for generated feature keys.
+    """
     for i in range(1, dec_levels + 1):
         try:
             # Use approximation at the specific level i so features vary by level
@@ -191,7 +341,19 @@ def approx_coefficient_expansion(C, L, dec_levels, wname, features, feature_name
             logging.error("Error occurred while processing coefficients:", e)
             break
 
-def shannon_entropy(x):    
+def shannon_entropy(x):
+    """Compute normalized energy-weighted Shannon entropy of a signal or coefficient array.
+
+    Parameters
+    ----------
+    x : array_like
+        Input one-dimensional array.
+
+    Returns
+    -------
+    float
+        Normalized Shannon entropy in ``[0, 1]`` (``0.0`` for empty/zero inputs).
+    """
     x = np.asarray(x)
     if len(x) == 0: return 0.0
     x_squared = x**2
@@ -204,6 +366,18 @@ def shannon_entropy(x):
     return shannon_ent / np.log(len(x)) if len(x) > 1 else 0.0
 
 def log_energy_entropy(x):
+    """Compute normalized negative log-energy entropy of a signal or coefficient array.
+
+    Parameters
+    ----------
+    x : array_like
+        Input one-dimensional array.
+
+    Returns
+    -------
+    float
+        Normalized log-energy entropy (``0.0`` for empty/zero inputs).
+    """
     x = np.asarray(x)
     if len(x) == 0: return 0.0
     x_squared = x**2

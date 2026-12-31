@@ -1,6 +1,26 @@
 import numpy as np
 
 def compute_dfa(data, scales=None, fast=True):
+    """Compute the Detrended Fluctuation Analysis (DFA) scaling exponent.
+
+    Measures self-similarity and turbulent noise in sustained-vowel voice
+    signals by fitting the log-log slope of detrended RMS fluctuations across
+    window scales.
+
+    Parameters
+    ----------
+    data : array_like
+        One-dimensional voice waveform.
+    scales : numpy.ndarray, optional
+        Window sizes in samples (default: ``np.arange(50, 201, 20)``).
+    fast : bool, optional
+        Use the vectorized linear-detrending path when ``True`` (default: ``True``).
+
+    Returns
+    -------
+    float
+        DFA scaling exponent ``alpha``, or ``numpy.nan`` if too few valid scales exist.
+    """
     data = np.asarray(data, dtype=np.float64)
     N = len(data)
     

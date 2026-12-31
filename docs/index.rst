@@ -6,11 +6,13 @@ Contents:
 .. toctree::
    :maxdepth: 2
 
+   features
    processor
    tremor
    gait
    tapping
    voice
+   voice_features
    react
    qoi
    quicktest

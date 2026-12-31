@@ -16,6 +16,29 @@ def log_bb(x):
     return result
 
 def compute_vfer_measure(data, fs, VF_close, VF_open):
+    """Compute Vocal Fold Excitation Ratio (VFER) dysphonia measures.
+
+    Segments the voice signal by glottal closure cycles, filters each cycle
+    through overlapping 500 Hz FIR bandpass filters (:func:`scipy.signal.firwin`),
+    and summarizes Hilbert envelope cross-correlations (:func:`scipy.signal.hilbert`),
+    Teager-Kaiser energy, and squared-energy sub-band ratios.
+
+    Parameters
+    ----------
+    data : array_like
+        One-dimensional voice waveform.
+    fs : float
+        Sampling frequency in Hz.
+    VF_close : array_like
+        Glottal closure instant (GCI) sample indices.
+    VF_open : array_like
+        Glottal opening instant (GOI) sample indices.
+
+    Returns
+    -------
+    numpy.ndarray
+        Seven-element array ``[VFER_mean, VFER_std, VFER_entropy, VFER_SNR_TKEO, VFER_SNR_SEO, VFER_NSR_TKEO, VFER_NSR_SEO]``.
+    """
 
     filt_order = 100
     BW = 500

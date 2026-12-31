@@ -2,6 +2,25 @@ import numpy as np
 import scipy.signal
 
 def compute_hnr_fun(data, fs):
+    """Compute Harmonics-to-Noise Ratio (HNR) and Noise-to-Harmonics Ratio (NHR).
+
+    Evaluates autocorrelation peaks across 80 ms Hann-windowed frames (10 ms
+    hop) within the 50–500 Hz fundamental frequency range.
+
+    Parameters
+    ----------
+    data : array_like
+        One-dimensional voice waveform.
+    fs : float
+        Sampling frequency in Hz.
+
+    Returns
+    -------
+    hnr : numpy.ndarray
+        Two-element array ``[hnr_mean_dB, hnr_std_dB]``.
+    nhr : numpy.ndarray
+        Two-element array ``[nhr_mean, nhr_std]``.
+    """
     f0min = 50
     f0max = 500
 

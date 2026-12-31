@@ -2,6 +2,23 @@ import numpy as np
 from scipy import signal
 
 def delta(c, width=2):
+    """Compute first-order delta (velocity) coefficients across feature frames.
+
+    Applies a 9-tap regression filter along the frame axis using edge padding
+    and :func:`scipy.signal.lfilter`.
+
+    Parameters
+    ----------
+    c : numpy.ndarray
+        Two-dimensional feature matrix of shape ``(n_frames, n_features)``.
+    width : int, optional
+        Retained for API compatibility (default: ``2``).
+
+    Returns
+    -------
+    numpy.ndarray
+        First-order delta matrix of shape ``(n_frames, n_features)``.
+    """
     nf, nc = c.shape
     
     vf = np.array([4, 3, 2, 1, 0, -1, -2, -3, -4]) / 60.0
@@ -21,6 +38,18 @@ def delta(c, width=2):
 
 
 def delta_delta(c):
+    """Compute second-order delta-delta (acceleration) coefficients across frames.
+
+    Parameters
+    ----------
+    c : numpy.ndarray
+        Two-dimensional feature matrix of shape ``(n_frames, n_features)``.
+
+    Returns
+    -------
+    numpy.ndarray
+        Second-order delta-delta matrix of shape ``(n_frames, n_features)``.
+    """
     nf, nc = c.shape
     
     vf = np.array([4, 3, 2, 1, 0, -1, -2, -3, -4]) / 60.0

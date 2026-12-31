@@ -4,6 +4,26 @@ import librosa
 from pdkit.voice_features.tkeo import compute_tkeo
 
 def compute_gne_measure(data, fs):
+    """Compute Glottal-to-Noise Excitation (GNE) dysphonia measures.
+
+    Resamples the voice signal to 10 kHz, computes linear prediction residuals
+    (:func:`librosa.lpc`), filters the autocorrelation across overlapping
+    1 kHz FIR sub-bands (:func:`scipy.signal.firwin`), and summarizes Hilbert
+    envelope cross-correlations (:func:`scipy.signal.hilbert`), Teager-Kaiser
+    energy, and squared-energy ratios.
+
+    Parameters
+    ----------
+    data : array_like
+        One-dimensional voice waveform.
+    fs : float
+        Sampling frequency in Hz.
+
+    Returns
+    -------
+    numpy.ndarray
+        Six-element array ``[GNE_mean, GNE_std, GNE_SNR_TKEO, GNE_SNR_SEO, GNE_NSR_TKEO, GNE_NSR_SEO]``.
+    """
     filt_order = 100
     new_fs = 10000
     x = int(0.03 * new_fs)

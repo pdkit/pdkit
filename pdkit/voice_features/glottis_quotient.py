@@ -1,6 +1,31 @@
 import numpy as np
 
 def compute_glottis_quotient(VF_close, VF_open, fs, f0min=50, f0max=500, flag=True):
+    """Compute Glottis Quotient (GQ) regularity measures from glottal closure/opening instants.
+
+    Quantifies vocal-fold cycle periodicity from DYPSA glottal closure instants
+    (``VF_close``) and opening instants (``VF_open``).
+
+    Parameters
+    ----------
+    VF_close : array_like
+        Glottal closure instant (GCI) sample indices.
+    VF_open : array_like
+        Glottal opening instant (GOI) sample indices.
+    fs : float
+        Sampling frequency in Hz.
+    f0min : float, optional
+        Lower F0 bound in Hz for outlier filtering (default: ``50``).
+    f0max : float, optional
+        Upper F0 bound in Hz for outlier filtering (default: ``500``).
+    flag : bool, optional
+        Filter out cycle durations outside ``[fs / f0max, fs / f0min]`` when ``True`` (default: ``True``).
+
+    Returns
+    -------
+    numpy.ndarray
+        Three-element array ``[GQ_prc5_95, GQ_std_cycle_open, GQ_std_cycle_closed]``.
+    """
     VF_close = np.asarray(VF_close, dtype=float)
     VF_open = np.asarray(VF_open, dtype=float)
 

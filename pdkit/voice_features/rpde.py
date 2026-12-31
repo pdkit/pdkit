@@ -3,6 +3,37 @@ from pdkit.voice_features.native.close_ret.close_ret_hook import fast_close_ret
 
 
 def compute_rpde(x, d=4, tau=50, eps=0.2, tmax=1000, metric="euclidean", standardize=True, step=1):
+    """Compute Recurrence Period Density Entropy (RPDE) for a voice waveform.
+
+    Embeds ``x`` in a ``d``-dimensional delay space with lag ``tau``, records
+    first-return times within radius ``eps``, and returns the normalized
+    Shannon entropy of the return-time histogram. Uses the native
+    ``libclose_ret`` C library when applicable and falls back to pure Python.
+
+    Parameters
+    ----------
+    x : array_like
+        One-dimensional time series.
+    d : int, optional
+        Time-delay embedding dimension (default: ``4``).
+    tau : int, optional
+        Embedding lag in samples (default: ``50``).
+    eps : float, optional
+        Recurrence neighbourhood radius (default: ``0.2``).
+    tmax : int, optional
+        Maximum recurrence period considered in samples (default: ``1000``).
+    metric : {'euclidean', 'chebyshev'}, optional
+        Distance metric in embedding space (default: ``"euclidean"``).
+    standardize : bool, optional
+        Z-score normalize embedding coordinates when ``True`` (default: ``True``).
+    step : int, optional
+        Subsampling stride across embedded states (default: ``1``).
+
+    Returns
+    -------
+    float
+        Normalized RPDE value in ``[0, 1]``, or ``numpy.nan`` if no recurrences occur.
+    """
     if metric == "euclidean" and not standardize and step == 1:
         hist = fast_close_ret(x, m=d, tau=tau, eta=eps)
         

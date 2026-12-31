@@ -31,6 +31,31 @@ def _levinson_durbin(r, order):
 
 
 def compute_jitter_shimmer(A0, ar_method="levinson", normalize=False, smooth=None, baken_variant: str = "default"):
+    """Compute 22 perturbation (jitter or shimmer) measures from a pitch or amplitude contour.
+
+    When passed an F0 contour, computes jitter measures; when passed a cycle
+    amplitude contour, computes shimmer measures (absolute/relative differences,
+    3-, 5-, and 11-point perturbation quotients, dB/CV perturbation, Teager-Kaiser
+    energy statistics, and amplitude modulation index).
+
+    Parameters
+    ----------
+    A0 : array_like
+        One-dimensional fundamental frequency or cycle amplitude sequence.
+    ar_method : str, optional
+        Autoregressive solver used by :func:`perq1` (``"levinson"`` or Toeplitz fallback; default: ``"levinson"``).
+    normalize : bool, optional
+        Normalize ``A0`` by its mean magnitude before computation (default: ``False``).
+    smooth : {'median', 'ma', None}, optional
+        Optional smoothing filter applied to ``A0`` before feature extraction (default: ``None``).
+    baken_variant : str, optional
+        Variant of Baken's perturbation quotient passed to :func:`perq1` (default: ``"default"``).
+
+    Returns
+    -------
+    numpy.ndarray
+        22-element feature vector (filled with ``numpy.nan`` if ``A0`` has insufficient valid samples).
+    """
     A0 = np.asarray(A0, dtype=np.float64)
 
     if normalize:
@@ -152,6 +177,28 @@ def compute_jitter_shimmer(A0, ar_method="levinson", normalize=False, smooth=Non
     return np.array(measures)
 
 def perq1(time_series, K, ar_method="levinson", baken_variant: str = "default"):
+    """Compute K-point Schoentgen, Baken, and AR-generalized perturbation quotients.
+
+    Parameters
+    ----------
+    time_series : array_like
+        One-dimensional positive contour (e.g. F0 or cycle amplitudes).
+    K : int
+        Window length in points (typically ``3``, ``5``, or ``11``).
+    ar_method : str, optional
+        Autoregressive solver (``"levinson"`` or Toeplitz via :func:`scipy.linalg.solve_toeplitz`).
+    baken_variant : str, optional
+        Baken quotient variant (``"default"``, ``"alt"``, ``"abs"``, ``"abswin"``, or ``"neg"``).
+
+    Returns
+    -------
+    pq_schoentgen : float
+        Schoentgen K-point perturbation quotient.
+    chosen_baken : float
+        Baken K-point perturbation quotient under ``baken_variant``.
+    pq_generalized : float
+        5th-order AR-generalized perturbation quotient.
+    """
     time_series = np.asarray(time_series, dtype=np.float64)
     N = len(time_series)
 
