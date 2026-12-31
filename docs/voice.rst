@@ -1,6 +1,6 @@
 Voice Processor
 ============================
 
-.. automodule:: voice_processor
+.. automodule:: pdkit.voice_processor
    :members:
    :show-inheritance:

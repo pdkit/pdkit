@@ -1,15 +1,15 @@
 Tremor Processor
 ============================
 
-.. automodule:: tremor_processor
+.. automodule:: pdkit.tremor_processor
    :members:
 
 Tremor Time Series
 ============================
 
-.. automodule:: tremor_time_series
+.. automodule:: pdkit.tremor_time_series
    :members:
 
 .. rubric:: References
 .. bibliography:: references.bib
-   :cited:
+   :filter: docname in docnames
