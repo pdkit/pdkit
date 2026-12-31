@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "**"
+      - "!dependabot/**"
   pull_request:
   workflow_call:
 
