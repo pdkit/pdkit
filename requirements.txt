@@ -28,7 +28,7 @@ patsy==1.0.1
 pillow==13.0.0
 praat-parselmouth==0.4.6
 pycparser==2.22
-Pygments==2.19.1
+Pygments==2.20.0
 pyparsing==3.2.3
 python-dateutil==2.9.0.post0
 pytz==2025.2
