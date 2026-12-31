@@ -29,7 +29,7 @@ def load_cloudupdrs_data(filename, convert_times=1000000000.0):
 
        Usually the data will be saved in a csv file and it should look like this:
 
-      .. code-block:: json
+      .. code-block:: text
 
          timestamp_0, x_0, y_0, z_0
          timestamp_1, x_1, y_1, z_1
@@ -71,7 +71,7 @@ def load_opdc_data(filename, convert_times=1000000000.0):
 
        Usually the data will be saved in a csv file and it should look like this:
 
-      .. code-block:: json
+      .. code-block:: text
 
          timestamp_0, x_0, y_0, z_0
          timestamp_1, x_1, y_1, z_1
@@ -220,7 +220,7 @@ def load_mpower_data(filename, convert_times=1000000000.0):
 
         The format is like:
 
-        .. code-block:: json
+        .. code-block:: text
 
             [
                {
@@ -256,7 +256,7 @@ def load_finger_tapping_cloudupdrs_data(filename, convert_times=1000.0):
 
         Usually the data will be saved in a csv file and it should look like this:
 
-        .. code-block:: json
+        .. code-block:: text
 
          timestamp_0, . , action_type_0, x_0, y_0, . , . , x_target_0, y_target_0
          timestamp_1, . , action_type_1, x_1, y_1, . , . , x_target_1, y_target_1
@@ -289,7 +289,7 @@ def load_finger_tapping_opdc_data(filename, convert_times=1000000000.0):
 
         Usually the data will be saved in a csv file and it should look like this:
 
-        .. code-block:: json
+        .. code-block:: text
 
          timestamp_0, x_0, y_0,
          timestamp_1, x_1, y_1,
@@ -322,7 +322,7 @@ def load_reaction_opdc_data(filename, convert_times=1000000000.0):
 
         The data is expected in a csv file with the following format:
 
-        .. code-block:: json
+        .. code-block:: text
 
          timestamp_0, x_0, y_0, buttonVisible, buttonPressed
          timestamp_1, x_1, y_1, buttonVisible, buttonPressed

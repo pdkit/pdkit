@@ -19,7 +19,7 @@ class FingerTappingProcessor:
         data_frame (pandas.DataFrame), where it looks like: data_frame.x, data_frame.y: components of tapping \
         position. data_frame.x_target, data_frame.y_target their target.
 
-        These values are recommended by the author of the pilot study :cite:`Kassavetis2015_2`. Check reference \
+        These values are recommended by the author of the pilot study :cite:`t-Kassavetis2015`. Check reference \
         for more details.
 
         window = 6 #seconds

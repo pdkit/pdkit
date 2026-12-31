@@ -1,5 +1,5 @@
 Utils
 ============================
-.. automodule:: utils
+.. automodule:: pdkit.utils
    :members:
 

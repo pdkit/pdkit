@@ -1,12 +1,13 @@
 Gait Processor
 ============================
-.. automodule:: gait_processor
+.. automodule:: pdkit.gait_processor
     :members:
+    :show-inheritance:
 
 
 Gait Time Series
 ============================
-.. automodule:: gait_time_series
+.. automodule:: pdkit.gait_time_series
     :members:
 
 
@@ -14,4 +15,4 @@ Gait Time Series
 .. bibliography:: references.bib
     :labelprefix: G-
     :keyprefix: g-
-    :cited:
+    :filter: docname in docnames

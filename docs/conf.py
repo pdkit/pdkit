@@ -27,7 +27,7 @@ import shlex
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 # sys.path.append(os.path.join(os.path.dirname(__name__), '..'))
 # autodoc_mock_imports = ["django"]
-sys.path.insert(0, os.path.abspath('../pdkit'))
+sys.path.insert(0, os.path.abspath('..'))
 
 # -- General configuration ------------------------------------------------
 
@@ -37,8 +37,57 @@ sys.path.insert(0, os.path.abspath('../pdkit'))
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
-extensions = ['sphinx.ext.autodoc', 'sphinx.ext.mathjax', 'sphinxcontrib.bibtex']
-bibtex_bibfiles = ['references.bib', 'references_tapping.bib']
+extensions = [
+    'sphinx.ext.autodoc',
+    'sphinx.ext.autosummary',
+    'sphinx.ext.intersphinx',
+    'sphinx.ext.mathjax',
+    'sphinx.ext.napoleon',
+    'sphinx.ext.viewcode',
+    'sphinxcontrib.bibtex',
+]
+bibtex_bibfiles = ['references.bib']
+
+# Napoleon settings (NumPy and Google style docstrings)
+napoleon_numpy_docstring = True
+napoleon_google_docstring = True
+napoleon_use_param = True
+napoleon_use_rtype = True
+
+# Intersphinx mappings for external scientific and feature-extraction libraries
+intersphinx_mapping = {
+    'python': ('https://docs.python.org/3', None),
+    'numpy': ('https://numpy.org/doc/stable/', None),
+    'scipy': ('https://docs.scipy.org/doc/scipy/', None),
+    'pandas': ('https://pandas.pydata.org/docs/', None),
+    'sklearn': ('https://scikit-learn.org/stable/', None),
+    'tsfresh': ('https://tsfresh.readthedocs.io/en/latest/', None),
+    'librosa': ('https://librosa.org/doc/latest/', None),
+    'pywt': ('https://pywavelets.readthedocs.io/en/latest/', None),
+}
+
+# Mock third-party C/scientific dependencies so Read the Docs builds without them
+autodoc_mock_imports = [
+    'future',
+    'keras',
+    'librosa',
+    'llvmlite',
+    'matplotlib',
+    'numba',
+    'numpy',
+    'pandas',
+    'pandas_validator',
+    'parselmouth',
+    'PyEMD',
+    'pywt',
+    'scipy',
+    'sklearn',
+    'soundfile',
+    'statsmodels',
+    'stumpy',
+    'tqdm',
+    'tsfresh',
+]
 
 mathjax_path = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.4/MathJax.js?config=TeX-AMS-MML_HTMLorMML'
 #mathjax_path="https://cdn.mathjax.org/mathjax/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML"
@@ -297,62 +346,5 @@ texinfo_documents = [
 # If true, do not generate a @detailmenu in the "Top" node's menu.
 #texinfo_no_detailmenu = False
 
-# Dealing with numpy and other related issues at RTD
-import sys
-from unittest.mock import MagicMock
-
-class Mock(MagicMock):
-    @classmethod
-    def __getattr__(cls, name):
-        return MagicMock()
-
-
-MOCK_MODULES = ['pygtk',
-                'gtk',
-                'gobject',
-                'argparse',
-                'traceback',
-                'numpy',
-                'pandas',
-                'pandas_validator',
-                'scipy',
-                'pywt',
-                'matplotlib',
-                'matplotlib.patches',
-                'tsfresh',
-                'numpy',
-                'scipy',
-                'scipy.cluster',
-                'scipy.cluster.vq',
-                'scipy.signal',
-                'scipy.spatial',
-                'scipy.spatial.distance',
-                'tqdm',
-                'matplotlib',
-                'matplotlib.pylab',
-                'tsfresh',
-                'sklearn',
-                'sklearn.neighbors',
-                'scikit-learn',
-                'PyWavelets',
-                'PySoundFile',
-                'praat-parselmouth',
-                'llvmlite',
-                'keras',
-                'distributed',
-                'future',
-                'tsfresh.feature_extraction',
-                'scipy.fftpack',
-                'soundfile',
-                'parselmouth',
-                'parselmouth.praat',
-                'librosa',
-                'pdkit',
-                'pdkit.processor',
-                'pdkit.utils',
-                'pdkit.gait_time_series',
-                'pdkit.voice_features',
-                'pdkit.voice_features.voice_analysis_toolbox',
-                'statsmodels']
-
-sys.modules.update((mod_name, Mock()) for mod_name in MOCK_MODULES)
+# Note: Third-party dependencies are mocked via autodoc_mock_imports above
+# so internal pdkit.* inheritance (e.g. GaitProcessor(Processor)) resolves cleanly.

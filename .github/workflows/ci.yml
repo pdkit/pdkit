@@ -104,28 +104,44 @@ jobs:
           python-version: "3.11"
 
       - name: Install Sphinx and docs requirements
-        run: python -m pip install --upgrade pip "Sphinx<8" -r docs/docs-requirements.txt
+        run: python -m pip install --upgrade pip -r docs/docs-requirements.txt
 
       - name: Build HTML documentation
-        run: sphinx-build -b html docs docs/_build/html
+        run: sphinx-build -W --keep-going -b html docs docs/_build/html
 
-      - name: Verify voice processor docs rendered
+      - name: Verify documented classes and modules rendered
         run: |
           python - <<'EOF'
           import sys
 
-          with open("docs/_build/html/voice.html", encoding="utf-8") as f:
-              html = f.read()
+          checks = {
+              "docs/_build/html/tremor.html": ["TremorProcessor", "TremorTimeSeries"],
+              "docs/_build/html/gait.html": ["GaitProcessor", "GaitTimeSeries", "speed_of_gait"],
+              "docs/_build/html/tapping.html": ["FingerTappingProcessor", "FingerTappingTimeSeries"],
+              "docs/_build/html/voice.html": [
+                  "VoiceProcessor",
+                  "ComprehensiveVoiceProcessor",
+                  "extract_features",
+                  "extract_voice_analysis_features",
+                  "extract_voice_analysis_features_as_dict",
+              ],
+              "docs/_build/html/react.html": ["ReactionProcessor", "ReactionTimeSeries"],
+              "docs/_build/html/utils.html": ["load_data", "butter_lowpass_filter"],
+              "docs/_build/html/testResultSet.html": ["TestResultSet"],
+              "docs/_build/html/testResultSetOPDC.html": ["TestResultSetOPDC"],
+              "docs/_build/html/updrs.html": ["UPDRS"],
+              "docs/_build/html/clinicalUPDRS.html": ["Clinical_UPDRS"],
+          }
 
-          expected = [
-              "VoiceProcessor",
-              "ComprehensiveVoiceProcessor",
-              "extract_features",
-              "extract_voice_analysis_features",
-              "extract_voice_analysis_features_as_dict",
-          ]
-          missing = [item for item in expected if item not in html]
-          if missing:
-              sys.exit(f"Missing expected symbols in voice.html: {missing}")
-          print("Verified voice.html contains all expected VoiceProcessor docs")
+          failures = []
+          for page, expected in checks.items():
+              with open(page, encoding="utf-8") as f:
+                  html = f.read()
+              missing = [item for item in expected if item not in html]
+              if missing:
+                  failures.append(f"{page}: missing {missing}")
+
+          if failures:
+              sys.exit("Docs verification failed:\n" + "\n".join(failures))
+          print(f"Verified all {len(checks)} HTML documentation pages rendered expected symbols")
           EOF

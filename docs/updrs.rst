@@ -1,5 +1,5 @@
 UPDRS
 ============================
 
-.. automodule:: updrs
+.. automodule:: pdkit.updrs
    :members:

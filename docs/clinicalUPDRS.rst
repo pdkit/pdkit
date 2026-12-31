@@ -1,5 +1,5 @@
 Clinical UPDRS
 ============================
 
-.. automodule:: clinical_updrs
+.. automodule:: pdkit.clinical_updrs
    :members:

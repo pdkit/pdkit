@@ -17,7 +17,7 @@ class ReactionProcessor:
     """
         Reaction Processor class. Consumes Reaction Time Series to compute related features.
 
-        These values are recommended by the author of the pilot study :cite:`Kassavetis2015_2`. Check reference \
+        These values are recommended by the author of the pilot study :cite:`r-Kassavetis2015`. Check reference \
         for more details.
 
         window = 6 #seconds
