@@ -16,14 +16,18 @@ import soundfile as sf
 
 import parselmouth
 from parselmouth.praat import call, run_file
-from .voice_features.voice_analysis_toolbox import voice_analysis
+from pdkit.voice_features.voice_analysis_toolbox import voice_analysis
 
 class VoiceProcessor:
     """
-        Voice processing for OPDC and Hopkins PD RAW adio data.
-        Computations are carried out by Praat via the pytohn parcelmount module.
+        Voice processing for OPDC and Hopkins PD RAW audio data.
+        Computations are carried out by Praat via the python parselmouth module.
         Additional Praat computation plan from the python myprosody module.
 
+        :param filename: path to the input audio file
+        :type filename: str
+        :param format_file: input file format (default: ``'opdc'``)
+        :type format_file: str
     """
     def __init__(self, filename, format_file='opdc'):
 
@@ -53,9 +57,9 @@ class VoiceProcessor:
             This method extracts all the features available in the Voice Processor class.
 
             :param pre: feature name prefix
-            :type string: string
-            :return: f0_mean, f0_SD, f0_MD, f0_min, f0_max, f0_quan25, f0_quan75, n_pulses, n_periods, shimmer_local, median
-            :rtype: list
+            :type pre: str
+            :return: dictionary of extracted voice features (``f0_mean``, ``f0_SD``, ``f0_MD``, ``f0_min``, ``f0_max``, ``f0_quan25``, ``f0_quan75``, ``n_pulses``, ``n_periods``, ``shimmer_local``, ``median``)
+            :rtype: dict
 
         """
         try:
@@ -119,7 +123,10 @@ class VoiceProcessor:
 
 class ComprehensiveVoiceProcessor(VoiceProcessor):
     """
-    This class extends the VoiceProcessor to include comprehensive voice analysis features.
+    This class extends :class:`VoiceProcessor` to include comprehensive voice analysis features.
+
+    :param filename: path to the input audio file
+    :type filename: str
     """    
     def __init__(self, filename):
         self.file_name = os.path.abspath(filename)
@@ -134,8 +141,8 @@ class ComprehensiveVoiceProcessor(VoiceProcessor):
             :param fs: sampling frequency
             :type fs: int
             :param f0_alg: f0 algorithm to use
-            :type f0_alg: string
-            :return: tuple (measures_vector, measures_names, f0)
+            :type f0_alg: str
+            :return: tuple ``(measures_vector, measures_names, f0)``
             :rtype: tuple
 
         """
@@ -149,14 +156,14 @@ class ComprehensiveVoiceProcessor(VoiceProcessor):
 
     def extract_voice_analysis_features_as_dict(self, fs=None, f0_alg='SWIPE', pre='vat_'):
         """
-            This method extracts all the voice analysis toolbox features and returns as a dictionary.
+            This method extracts all the voice analysis toolbox features and returns them as a dictionary.
 
             :param fs: sampling frequency
             :type fs: int
             :param f0_alg: f0 algorithm to use
-            :type f0_alg: string
+            :type f0_alg: str
             :param pre: feature name prefix
-            :type string: string
+            :type pre: str
             :return: features dictionary
             :rtype: dict
 
