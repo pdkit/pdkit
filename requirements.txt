@@ -33,7 +33,7 @@ pyparsing==3.2.3
 python-dateutil==2.9.0.post0
 pytz==2025.2
 PyWavelets==1.8.0
-requests==2.32.4
+requests==2.33.0
 rich==14.0.0
 scikit-learn==1.7.0
 scipy==1.15.3
