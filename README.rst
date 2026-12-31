@@ -1,7 +1,7 @@
 .. image:: https://img.shields.io/badge/license-MIT-yellowgreen
     :target: https://github.com/pdkit/pdkit/blob/master/LICENSE
     
-.. image:: https://img.shields.io/pypi/v/pdkit?label=release&color=blue
+.. image:: https://img.shields.io/pypi/v/pdkit.svg?label=release&color=blue
     :target: https://pypi.org/project/pdkit/
     
 .. image:: https://github.com/pdkit/pdkit/actions/workflows/ci.yml/badge.svg

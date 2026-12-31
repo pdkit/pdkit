@@ -15,32 +15,31 @@ from sklearn.ensemble import RandomForestClassifier
 
 class QuickTest:
     """
-        Supervised Learning method for top-N feature importance classification to clinical observations.
-        It uses `Random Forest classifier from <http://scikit-learn.org/stable/modules/\
-        generated/sklearn.neighbors.KNeighborsClassifier.html>`_
+        Supervised learning method for top-N feature importance classification to clinical observations.
+        Uses :class:`sklearn.ensemble.RandomForestClassifier`.
 
         :Example:
 
         >>> import pdkit
-        >>> test_restults_set = pdkit.TestResultSet(data_folder)
+        >>> trs = pdkit.TestResultSet(data_folder)
         >>> scores = pd.read_csv(path_to_scores_csv)
         >>> quick_test = pdkit.QuickTest(trs, scores)
 
-        where the `data_folder` is the path to the UPDRS results files and  `path_to_scores_csv` is \
+        where ``data_folder`` is the path to the UPDRS results files and ``path_to_scores_csv`` is
         the path to the UPDRS scores corresponding to the results.
 
-        To get top-3 observations based on most variance explained.
+        To get top-3 observations based on most variance explained:
 
         >>> quick_test.top_observations(3)
 
-        :param test_results_set: (required) A data frame where the rows are the measurements and the columns correspond to the extracted features
+        :param test_results_set: A TestResultSet whose rows are measurements and columns are extracted features.
         :type test_results_set: pdkit.TestResultSet
-        :param scores: (required) The corresponding scores for each row of features.
-        :type scores: pd.DataFrame
-        :param n_estimators: (optional) The number of estimators for the RandomForestClassifier.
-        :type scores: int
-        :param random_state: (optional) The random state for the RandomForestClassifier. This helps with reproducibility.
-        :type scores: int
+        :param scores: The corresponding scores for each row of features.
+        :type scores: pandas.DataFrame
+        :param n_estimators: Number of trees in the RandomForestClassifier (default: ``100``).
+        :type n_estimators: int, optional
+        :param random_state: Random seed for reproducibility (default: ``123``).
+        :type random_state: int, optional
     """
     
     def __init__(self, test_results_set, scores, n_estimators=100, random_state=123):

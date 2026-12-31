@@ -94,19 +94,19 @@ class TremorProcessor:
 
     def filter_signal(self, data_frame, ts='mag_sum_acc'):
         """
-            This method filters a data frame signal as suggested in :cite:`Kassavetis2015`. First step is to high \
-            pass filter the data frame using a \
-            `Butterworth <https://docs.scipy.org/doc/scipy-0.14.0/reference/generated/scipy.signal.butter.html>`_ \
-            digital and analog filter. Then this method
-            filters the data frame along one-dimension using a \
-            `digital filter <https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.lfilter.html>`_.
+            Filters a data frame signal as suggested in :cite:`Kassavetis2015`.
+
+            First designs a high-pass Butterworth digital filter via
+            :func:`scipy.signal.butter` using ``self.filter_order`` and
+            ``self.cutoff_frequency``, then applies it along one dimension with
+            :func:`scipy.signal.lfilter`.
 
             :param data_frame: the input data frame
             :type data_frame: pandas.DataFrame
-            :param ts: time series name of data frame to filter
+            :param ts: column name in ``data_frame`` to filter (default: ``'mag_sum_acc'``)
             :type ts: str
-            :return data_frame: adds a column named 'filtered_signal' to the data frame
-            :rtype data_frame: pandas.DataFrame
+            :return: input data frame with an added ``'filtered_signal'`` column
+            :rtype: pandas.DataFrame
         """
         b, a = signal.butter(self.filter_order, 2*self.cutoff_frequency/self.sampling_frequency,'high', analog=False)
         filtered_signal = signal.lfilter(b, a, data_frame[ts].values)
@@ -117,12 +117,13 @@ class TremorProcessor:
 
     def fft_signal(self, data_frame):
         """
-            This method perform Fast Fourier Transform on the data frame using a \
-            `hanning window <https://docs.scipy.org/doc/scipy-0.14.0/reference/generated/scipy.signal.hann.html>`_
+            Computes the Fast Fourier Transform on the central ``self.window`` samples
+            of ``data_frame.filtered_signal`` using a Hann window
+            (:func:`scipy.signal.windows.hann`).
 
-            :param data_frame: the data frame
+            :param data_frame: data frame containing ``filtered_signal`` and ``td`` columns
             :type data_frame: pandas.DataFrame
-            :return: data frame with a 'filtered_signal', 'transformed_signal' and 'dt' columns
+            :return: data frame with ``'filtered_signal'``, ``'transformed_signal'``, and ``'dt'`` columns
             :rtype: pandas.DataFrame
         """
         signal_length = len(data_frame.filtered_signal.values)
@@ -172,15 +173,15 @@ class TremorProcessor:
 
     def amplitude_by_welch(self, data_frame):
         """
-            This methods uses the Welch method :cite:`Welch1967` to obtain the power spectral density, this is a robust
-            alternative to using fft_signal & amplitude
+            Estimates tremor amplitude and dominant frequency from the power spectral
+            density computed with Welch's method (:cite:`Welch1967`,
+            :func:`scipy.signal.welch`), as a robust alternative to
+            :meth:`fft_signal` + :meth:`amplitude_by_fft`.
 
-            :param data_frame: the data frame
+            :param data_frame: data frame containing ``filtered_signal``
             :type data_frame: pandas.DataFrame
-            :return: the ampl
-            :rtype ampl: float
-            :return: the freq
-            :rtype freq: float
+            :return: ``(ampl, freq)`` summed power in ``(lower_frequency, upper_frequency)`` and peak frequency in Hz
+            :rtype: tuple[float, float]
         """
         frq, Pxx_den = signal.welch(data_frame.filtered_signal.values, self.sampling_frequency, nperseg=self.window)
         freq = frq[Pxx_den.argmax(axis=0)]
@@ -192,23 +193,25 @@ class TremorProcessor:
 
     def approximate_entropy(self, x, m=None, r=None):
         """
-        As in tsfresh \
-        `approximate_entropy <https://github.com/blue-yonder/tsfresh/blob/master/tsfresh/feature_extraction/\
-        feature_calculators.py#L1601>`_
+        Computes the approximate entropy of a tremor time series to quantify
+        signal regularity and predictability.
 
-        Implements a `vectorized approximate entropy algorithm <https://en.wikipedia.org/wiki/Approximate_entropy>`_
-        For short time-series this method is highly dependent on the parameters,
-        but should be stable for N > 2000, see :cite:`Yentes2013`. Other shortcomings and alternatives discussed in \
-        :cite:`Richman2000`
+        For short time series this measure is sensitive to parameters, and is
+        generally stable for ``N > 2000`` (:cite:`Yentes2013`; see also
+        :cite:`Richman2000`). If either ``m`` or ``r`` is ``None``, PDkit
+        defaults to ``m=2`` and ``r=0.3``.
 
-        :param x: the time series to calculate the feature of
+        :param x: time series to evaluate
         :type x: pandas.Series
-        :param m: Length of compared run of data
-        :type m: int
-        :param r: Filtering level, must be positive
-        :type r: float
-        :return: Approximate entropy
+        :param m: length of compared runs of data (default: ``2`` when ``None``)
+        :type m: int, optional
+        :param r: filtering tolerance level, must be positive (default: ``0.3`` when ``None``)
+        :type r: float, optional
+        :return: approximate entropy value
         :rtype: float
+
+        .. seealso::
+            :func:`tsfresh.feature_extraction.feature_calculators.approximate_entropy`
         """
         if m is None or r is None:
             m = 2
@@ -219,25 +222,25 @@ class TremorProcessor:
 
     def autocorrelation(self, x, lag):
         """
-        As in tsfresh `autocorrelation <https://github.com/blue-yonder/tsfresh/blob/master/tsfresh/feature_extraction/\
-        feature_calculators.py#L1457>`_
-
-        Calculates the autocorrelation of the specified lag, according to the `formula <https://en.wikipedia.org/wiki/\
-        Autocorrelation#Estimation>`_:
+        Calculates the autocorrelation of ``x`` at the specified ``lag``:
 
         .. math::
 
-            \\frac{1}{(n-l)\sigma^{2}} \\sum_{t=1}^{n-l}(X_{t}-\\mu )(X_{t+l}-\\mu)
+            \\frac{1}{(n-l)\\sigma^{2}} \\sum_{t=1}^{n-l}(X_{t}-\\mu)(X_{t+l}-\\mu)
 
-        where :math:`n` is the length of the time series :math:`X_i`, :math:`\sigma^2` its variance and :math:`\mu` its
-        mean. `l` denotes the lag.
+        where :math:`n` is the length of the time series :math:`X_i`,
+        :math:`\\sigma^2` its variance, :math:`\\mu` its mean, and :math:`l`
+        the lag. If ``lag`` is ``None``, PDkit defaults to ``lag=0``.
 
-        :param x: the time series to calculate the feature of
+        :param x: time series to evaluate
         :type x: pandas.Series
-        :param lag: the lag
-        :type lag: int
-        :return: the value of this feature
+        :param lag: lag index (default: ``0`` when ``None``)
+        :type lag: int or None
+        :return: autocorrelation value at ``lag``
         :rtype: float
+
+        .. seealso::
+            :func:`tsfresh.feature_extraction.feature_calculators.autocorrelation`
         """
         # This is important: If a series is passed, the product below is calculated
         # based on the index, which corresponds to squaring the series.
@@ -249,36 +252,27 @@ class TremorProcessor:
 
     def partial_autocorrelation(self, x, param=None):
         """
-        As in tsfresh `partial_autocorrelation <https://github.com/blue-yonder/tsfresh/blob/master/tsfresh/\
-        feature_extraction/feature_calculators.py#L308>`_
-
-        Calculates the value of the partial autocorrelation function at the given lag. The lag `k` partial \
-        autocorrelation of a time series :math:`\\lbrace x_t, t = 1 \\ldots T \\rbrace` equals the partial correlation \
-        of :math:`x_t` and \
-        :math:`x_{t-k}`, adjusted for the intermediate variables \
-        :math:`\\lbrace x_{t-1}, \\ldots, x_{t-k+1} \\rbrace` (:cite:`Wilson2015`). \
-        Following `this notes <https://onlinecourses.science.psu.edu/stat510/node/62>`_, it can be defined as
-
+        Calculates the partial autocorrelation function of ``x`` at the
+        specified lag(s) (:cite:`Wilson2015`):
 
         .. math::
 
-            \\alpha_k = \\frac{ Cov(x_t, x_{t-k} | x_{t-1}, \\ldots, x_{t-k+1})}
-            {\\sqrt{ Var(x_t | x_{t-1}, \\ldots, x_{t-k+1}) Var(x_{t-k} | x_{t-1}, \\ldots, x_{t-k+1} )}}
+            \\alpha_k = \\frac{\\operatorname{Cov}(x_t, x_{t-k} \\mid x_{t-1}, \\ldots, x_{t-k+1})}
+            {\\sqrt{\\operatorname{Var}(x_t \\mid x_{t-1}, \\ldots, x_{t-k+1})
+            \\operatorname{Var}(x_{t-k} \\mid x_{t-1}, \\ldots, x_{t-k+1})}}
 
-        with (a) :math:`x_t = f(x_{t-1}, \\ldots, x_{t-k+1})` and (b) :math:`x_{t-k} = f(x_{t-1}, \\ldots, x_{t-k+1})` \
-        being AR(k-1) models that can be fitted by OLS. Be aware that in (a), the regression is done on past values to \
-        predict :math:`x_t` whereas in (b), future values are used to calculate the past value :math:`x_{t-k}`.\
-        It is said in :cite:`Wilson2015` that "for an AR(p), the partial autocorrelations [ :math:`\\alpha_k` ] \
-        will be nonzero for `k<=p` and zero for `k>p`."\
+        When ``param`` is ``None``, PDkit defaults to
+        ``[{'lag': 3}, {'lag': 5}, {'lag': 6}]``.
 
-        With this property, it is used to determine the lag of an AR-Process.
-
-        :param x: the time series to calculate the feature of
+        :param x: time series to evaluate
         :type x: pandas.Series
-        :param param: contains dictionaries {"lag": val} with int val indicating the lag to be returned
-        :type param: list
-        :return: the value of this feature
-        :rtype: float
+        :param param: list of ``{"lag": int}`` dictionaries specifying lags to compute
+        :type param: list[dict], optional
+        :return: list of ``(param_key, value)`` pairs for each requested lag
+        :rtype: list[tuple[str, float]]
+
+        .. seealso::
+            :func:`tsfresh.feature_extraction.feature_calculators.partial_autocorrelation`
         """
         if param is None:
             param = [{'lag': 3}, {'lag': 5}, {'lag': 6}]
@@ -312,17 +306,17 @@ class TremorProcessor:
 
     def ratio_value_number_to_time_series_length(self, x):
         """
-            As in tsfresh `ratio_value_number_to_time_series_length <https://github.com/blue-yonder/tsfresh/blob/master\
-            /tsfresh/feature_extraction/feature_calculators.py#L830>`_
+            Returns the ratio of unique values to total samples in ``x``
+            (``# unique values / # values``). Equals ``1.0`` when every sample
+            is distinct and decreases when repeated values occur.
 
-            Returns a factor which is 1 if all values in the time series occur only once,
-            and below one if this is not the case.
-            In principle, it just returns: # unique values / # values
-
-            :param x: the time series to calculate the feature of
+            :param x: time series to evaluate
             :type x: pandas.Series
-            :return: the value of this feature
+            :return: ratio of unique values to series length
             :rtype: float
+
+            .. seealso::
+                :func:`tsfresh.feature_extraction.feature_calculators.ratio_value_number_to_time_series_length`
         """
         ratio = feature_calculators.ratio_value_number_to_time_series_length(x)
         logging.debug("ratio value number to time series length by tsfresh calculated")
@@ -330,27 +324,29 @@ class TremorProcessor:
 
     def change_quantiles(self, x, ql=None, qh=None, isabs=None, f_agg=None):
         """
-            As in tsfresh `change_quantiles <https://github.com/blue-yonder/tsfresh/blob/master/tsfresh/\
-            feature_extraction/feature_calculators.py#L1248>`_
+            Fixes a value corridor defined by the quantiles ``ql`` and ``qh`` of
+            ``x``, then aggregates consecutive differences inside that corridor
+            using ``f_agg``.
 
-            First fixes a corridor given by the quantiles ql and qh of the distribution of x. Then calculates the \
-            average, absolute value of consecutive changes of the series x inside this corridor. Think about selecting \
-            a corridor on the y-Axis and only calculating the mean of the absolute change of the time series inside \
-            this corridor.
+            If any of ``ql``, ``qh``, ``isabs``, or ``f_agg`` is ``None``, PDkit
+            defaults to ``ql=0.0``, ``qh=0.2``, ``isabs=True``, and
+            ``f_agg='mean'``.
 
-
-            :param x: the time series to calculate the feature of
+            :param x: time series to evaluate
             :type x: pandas.Series
-            :param ql: the lower quantile of the corridor
-            :type ql: float
-            :param qh: the higher quantile of the corridor
-            :type qh: float
-            :param isabs: should the absolute differences be taken?
-            :type isabs: bool
-            :param f_agg: the aggregator function that is applied to the differences in the bin
-            :type f_agg: str, name of a numpy function (e.g. mean, var, std, median)
-            :return: the value of this feature
+            :param ql: lower quantile bound of the corridor (default: ``0.0``)
+            :type ql: float, optional
+            :param qh: upper quantile bound of the corridor (default: ``0.2``)
+            :type qh: float, optional
+            :param isabs: whether to take absolute differences (default: ``True``)
+            :type isabs: bool, optional
+            :param f_agg: NumPy aggregation function name, e.g. ``'mean'``, ``'var'``, ``'std'``, ``'median'`` (default: ``'mean'``)
+            :type f_agg: str, optional
+            :return: aggregated change value inside the quantile corridor
             :rtype: float
+
+            .. seealso::
+                :func:`tsfresh.feature_extraction.feature_calculators.change_quantiles`
         """
         if ql is None or qh is None or isabs is None or f_agg is None:
             f_agg = 'mean'
@@ -363,31 +359,20 @@ class TremorProcessor:
 
     def number_peaks(self, x, n=None):
         """
-            As in tsfresh `number_peaks <https://github.com/blue-yonder/tsfresh/blob/master/tsfresh/feature_extraction/\
-            feature_calculators.py#L1003>`_
+            Calculates the number of peaks of support at least ``n`` in ``x``
+            (values strictly larger than their ``n`` neighbours to both the left
+            and the right). When ``n`` is ``None``, PDkit defaults to ``n=5``.
 
-            Calculates the number of peaks of at least support n in the time series x. A peak of support n is defined \
-            as a subsequence of x where a value occurs, which is bigger than its n neighbours to the left and to the right.
-
-            Hence in the sequence
-
-            >>> x = [3, 0, 0, 4, 0, 0, 13]
-
-            4 is a peak of support 1 and 2 because in the subsequences
-
-            >>> [0, 4, 0]
-            >>> [0, 0, 4, 0, 0]
-
-            4 is still the highest value. Here, 4 is not a peak of support 3 because 13 is the 3th neighbour to the \
-            right of 4 and its bigger than 4.
-
-            :param x: the time series to calculate the feature of
+            :param x: time series to evaluate
             :type x: pandas.Series
-            :param n: the support of the peak
-            :type n: int
-            :return: the value of this feature
-            :rtype: float
-            """
+            :param n: peak support width (default: ``5`` when ``None``)
+            :type n: int, optional
+            :return: number of peaks of support ``n``
+            :rtype: int
+
+            .. seealso::
+                :func:`tsfresh.feature_extraction.feature_calculators.number_peaks`
+        """
         if n is None:
             n = 5
         peaks = feature_calculators.number_peaks(x, n)
@@ -396,28 +381,30 @@ class TremorProcessor:
 
     def agg_linear_trend(self, x, param=None):
         """
-            As in tsfresh `agg_inear_trend <https://github.com/blue-yonder/tsfresh/blob/master/tsfresh/\
-            feature_extraction/feature_calculators.py#L1727>`_
+            Computes linear least-squares regression statistics over chunked
+            aggregations of a uniformly sampled time series ``x``.
 
-            Calculates a linear least-squares regression for values of the time series that were aggregated over chunks\
-            versus the sequence from 0 up to the number of chunks minus one.
+            Supported attributes in ``param`` are ``"pvalue"``, ``"rvalue"``,
+            ``"intercept"``, ``"slope"``, and ``"stderr"`` (see
+            :func:`scipy.stats.linregress`), and supported chunk aggregators are
+            ``"max"``, ``"min"``, ``"mean"``, and ``"median"``. When ``param`` is
+            ``None``, PDkit defaults to::
 
-            This feature assumes the signal to be uniformly sampled. It will not use the time stamps to fit the model.
+                [
+                    {'attr': 'intercept', 'chunk_len': 5, 'f_agg': 'min'},
+                    {'attr': 'rvalue', 'chunk_len': 10, 'f_agg': 'var'},
+                    {'attr': 'intercept', 'chunk_len': 10, 'f_agg': 'min'},
+                ]
 
-            The parameters attr controls which of the characteristics are returned. Possible extracted attributes are\
-            "pvalue", "rvalue", "intercept", "slope", "stderr", see the documentation of linregress for more \
-            information.
-
-            The chunksize is regulated by "chunk_len". It specifies how many time series values are in each chunk.
-
-            Further, the aggregation function is controlled by "f_agg", which can use "max", "min" or , "mean", "median"
-
-            :param x: the time series to calculate the feature of
+            :param x: time series to evaluate
             :type x: pandas.Series
-            :param param: contains dictionaries {"attr": x, "chunk_len": l, "f_agg": f} with x, f a str and l an int
-            :type param: list
-            :return: the different feature values
-            :rtype: pandas.Series
+            :param param: list of ``{"attr": str, "chunk_len": int, "f_agg": str}`` specifications
+            :type param: list[dict], optional
+            :return: list of ``(param_key, value)`` feature tuples
+            :rtype: list[tuple[str, float]]
+
+            .. seealso::
+                :func:`tsfresh.feature_extraction.feature_calculators.agg_linear_trend`
         """
         if param is None:
             param = [{'attr': 'intercept', 'chunk_len': 5, 'f_agg': 'min'},
@@ -429,18 +416,19 @@ class TremorProcessor:
 
     def spkt_welch_density(self, x, param=None):
         """
-            As in tsfresh `spkt_welch_density <https://github.com/blue-yonder/tsfresh/blob/master/tsfresh/\
-            feature_extraction/feature_calculators.py#L1162>`_ . This feature calculator estimates the cross power \
-            spectral density of the time series x at different frequencies. To do so, the time series is first shifted \
-            from the time domain to the frequency domain. \
-            The feature calculators returns the power spectrum of the different frequencies.
+            Estimates the Welch power spectral density of ``x`` at selected
+            frequency bin indices. When ``param`` is ``None``, PDkit defaults to
+            ``[{'coeff': 2}, {'coeff': 5}, {'coeff': 8}]``.
 
-            :param x: the time series to calculate the feature of
+            :param x: time series to evaluate
             :type x: pandas.Series
-            :param param: contains dictionaries {"coeff": x} with x int
-            :type param: list
-            :return: the different feature values
-            :rtype: pandas.Series
+            :param param: list of ``{"coeff": int}`` dictionaries specifying frequency bin indices
+            :type param: list[dict], optional
+            :return: list of ``(param_key, value)`` spectral density tuples
+            :rtype: list[tuple[str, float]]
+
+            .. seealso::
+                :func:`tsfresh.feature_extraction.feature_calculators.spkt_welch_density`
         """
         if param is None:
             param = [{'coeff': 2}, {'coeff': 5}, {'coeff': 8}]
@@ -450,19 +438,16 @@ class TremorProcessor:
 
     def percentage_of_reoccurring_datapoints_to_all_datapoints(self, x):
         """
-        As in tsfresh `percentage_of_reoccurring_datapoints_to_all_datapoints <https://github.com/blue-yonder/tsfresh/\
-        blob/master/tsfresh/feature_extraction/feature_calculators.py#L739>`_ \
+        Returns the fraction of data points in ``x`` whose value occurs more
+        than once in the time series.
 
-        Returns the percentage of unique values, that are present in the time series more than once.\
-        len(different values occurring more than once) / len(different values)\
-        This means the percentage is normalized to the number of unique values, in contrast to the \
-        percentage_of_reoccurring_values_to_all_values.
-
-
-        :param x: the time series to calculate the feature of
+        :param x: time series to evaluate
         :type x: pandas.Series
-        :return: the value of this feature
+        :return: fraction of reoccurring data points
         :rtype: float
+
+        .. seealso::
+            :func:`tsfresh.feature_extraction.feature_calculators.percentage_of_reoccurring_datapoints_to_all_datapoints`
         """
         _perc = feature_calculators.percentage_of_reoccurring_datapoints_to_all_datapoints(x)
         logging.debug("percentage of reoccurring datapoints to all datapoints by tsfresh calculated")
@@ -470,20 +455,20 @@ class TremorProcessor:
 
     def abs_energy(self, x):
         """
-        As in tsfresh `abs_energy <https://github.com/blue-yonder/tsfresh/blob/master/tsfresh/feature_extraction/\
-        feature_calculators.py#L390>`_ \
-        Returns the absolute energy of the time series which is the sum over the squared values\
-
+        Returns the absolute energy of ``x``, defined as the sum of squared
+        sample values:
 
         .. math::
 
-            E=\\sum_{i=1,\ldots, n}x_i^2
+            E = \\sum_{i=1}^{n} x_i^2
 
-
-        :param x: the time series to calculate the feature of
+        :param x: time series to evaluate
         :type x: pandas.Series
-        :return: the value of this feature
+        :return: absolute signal energy
         :rtype: float
+
+        .. seealso::
+            :func:`tsfresh.feature_extraction.feature_calculators.abs_energy`
         """
         _energy = feature_calculators.abs_energy(x)
         logging.debug("abs energy by tsfresh calculated")
@@ -491,18 +476,19 @@ class TremorProcessor:
 
     def fft_aggregated(self, x, param=None):
         """
-        As in tsfresh `fft_aggregated <https://github.com/blue-yonder/tsfresh/blob/master/tsfresh/feature_extraction/\
-        feature_calculators.py#L896>`_
+        Returns spectral moments (centroid, variance, skew, and/or kurtosis) of
+        the absolute Fourier transform spectrum of ``x``. When ``param`` is
+        ``None``, PDkit defaults to ``[{'aggtype': 'centroid'}]``.
 
-        Returns the spectral centroid (mean), variance, skew, and kurtosis of the absolute fourier transform spectrum.
-
-        :param x: the time series to calculate the feature of
+        :param x: time series to evaluate
         :type x: pandas.Series
-        :param param: contains dictionaries {"aggtype": s} where s str and in ["centroid", "variance",
-            "skew", "kurtosis"]
-        :type param: list
-        :return: the different feature values
-        :rtype: pandas.Series
+        :param param: list of ``{"aggtype": str}`` dictionaries with values in ``["centroid", "variance", "skew", "kurtosis"]``
+        :type param: list[dict], optional
+        :return: list of ``(param_key, value)`` spectral moment tuples
+        :rtype: list[tuple[str, float]]
+
+        .. seealso::
+            :func:`tsfresh.feature_extraction.feature_calculators.fft_aggregated`
         """
         if param is None:
             param = [{'aggtype': 'centroid'}]
@@ -512,27 +498,35 @@ class TremorProcessor:
 
     def fft_coefficient(self, x, param=None):
         """
-        As in tsfresh `fft_coefficient <https://github.com/blue-yonder/tsfresh/blob/master/tsfresh/feature_extraction/\
-        feature_calculators.py#L852>`_ \
-        Calculates the fourier coefficients of the one-dimensional discrete Fourier Transform for real input by fast \
-        fourier transformation algorithm
-
+        Calculates Fourier coefficients of the one-dimensional discrete Fourier
+        transform for real input ``x``:
 
         .. math::
 
-            A_k =  \\sum_{m=0}^{n-1} a_m \\exp \\left \\{ -2 \\pi i \\frac{m k}{n} \\right \\}, \\qquad k = 0, \\ldots , n-1.
+            A_k = \\sum_{m=0}^{n-1} a_m \\exp\\left\\{-2 \\pi i \\frac{m k}{n}\\right\\},
+            \\qquad k = 0, \\ldots, n-1.
 
+        Each entry in ``param`` selects a coefficient index ``coeff`` and
+        attribute ``attr`` in ``{"real", "imag", "abs", "angle"}``. When
+        ``param`` is ``None``, PDkit defaults to::
 
-        The resulting coefficients will be complex, this feature calculator can return the real part (attr=="real"), \
-        the imaginary part (attr=="imag), the absolute value (attr=""abs) and the angle in degrees (attr=="angle).
+            [
+                {'attr': 'abs', 'coeff': 44},
+                {'attr': 'abs', 'coeff': 63},
+                {'attr': 'abs', 'coeff': 0},
+                {'attr': 'real', 'coeff': 0},
+                {'attr': 'real', 'coeff': 23},
+            ]
 
-        :param x: the time series to calculate the feature of
+        :param x: time series to evaluate
         :type x: pandas.Series
-        :param param: contains dictionaries {"coeff": x, "attr": s} with x int and x >= 0, s str and in ["real", "imag"\
-        , "abs", "angle"]
-        :type param: list
-        :return: the different feature values
-        :rtype: pandas.Series
+        :param param: list of ``{"coeff": int, "attr": str}`` specifications
+        :type param: list[dict], optional
+        :return: list of ``(param_key, value)`` Fourier coefficient tuples
+        :rtype: list[tuple[str, float]]
+
+        .. seealso::
+            :func:`tsfresh.feature_extraction.feature_calculators.fft_coefficient`
         """
         if param is None:
             param = [{'attr': 'abs', 'coeff': 44}, {'attr': 'abs', 'coeff': 63}, {'attr': 'abs', 'coeff': 0},
@@ -543,11 +537,13 @@ class TremorProcessor:
 
     def sum_values(self, x):
         """
-        Calculates the sum over the time series values
-        :param x: the time series to calculate the feature of
+        Calculates the sum over the time series values, returning ``0`` for an
+        empty series.
+
+        :param x: time series to evaluate
         :type x: pandas.Series
-        :return: the value of this feature
-        :rtype: bool
+        :return: sum of values in ``x``
+        :rtype: float
         """
         if len(x) == 0:
             return 0
