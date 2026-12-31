@@ -79,8 +79,5 @@ class TremorProcessingTest(unittest.TestCase):
         self.assertEqual(float("{0:.5f}".format(frequency)), float("{0:.5f}".format(5.859375)))
 
 
-# if __name__ == '__main__':
-#     unittest.main()
-
-suite = unittest.TestLoader().loadTestsFromTestCase(TremorProcessingTest)
-unittest.TextTestRunner(verbosity=2).run(suite)
+if __name__ == '__main__':
+    unittest.main()

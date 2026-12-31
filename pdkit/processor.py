@@ -210,7 +210,7 @@ class Processor:
         ll = int ( signal_length / 2 - self.window / 2 )
         rr = int ( signal_length / 2 + self.window / 2 )
         msa = data_frame.filtered_signal[ll:rr].values
-        hann_window = signal.hann(self.window)
+        hann_window = signal.windows.hann(self.window)
 
         msa_window = (msa * hann_window)
         transformed_signal = fft(msa_window)

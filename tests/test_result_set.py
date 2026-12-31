@@ -37,5 +37,5 @@ class TestResultSetTest(unittest.TestCase):
         self.assertEqual(True, validator.is_valid(df))
 
 
-suite = unittest.TestLoader().loadTestsFromTestCase(TestResultSetTest)
-unittest.TextTestRunner(verbosity=2).run(suite)
+if __name__ == '__main__':
+    unittest.main()

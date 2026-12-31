@@ -56,5 +56,5 @@ class BradykinesiaProcessingTest(unittest.TestCase):
         self.assertEqual(float("{0:.5f}".format(frequency)), float("{0:.5f}".format(2.34375)))
 
 
-suite = unittest.TestLoader().loadTestsFromTestCase(BradykinesiaProcessingTest)
-unittest.TextTestRunner(verbosity=2).run(suite)
+if __name__ == '__main__':
+    unittest.main()
