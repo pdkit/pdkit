@@ -115,6 +115,7 @@ jobs:
           import sys
 
           checks = {
+              "docs/_build/html/index.html": ["sphinx-book-theme", "copybutton"],
               "docs/_build/html/features.html": [
                   "Feature Reference",
                   "tsfresh.readthedocs.io",

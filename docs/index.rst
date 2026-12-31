@@ -1,12 +1,20 @@
-Welcome to pdkit's documentation!
-=================================
+PDkit Documentation
+===================
 
-Contents:
+**PDkit** is an open-source Python toolkit for the management and processing of
+Parkinson's disease symptom performance data captured by smartphones and
+wearable sensors.
 
 .. toctree::
    :maxdepth: 2
+   :caption: Overview
 
    features
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Processors & Signal Analysis
+
    processor
    tremor
    gait
@@ -16,12 +24,17 @@ Contents:
    react
    qoi
    quicktest
-   models
-   utils
-   testResultSet
-   testResultSetOPDC
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Clinical Scoring, Models & Utilities
+
    updrs
    clinicalUPDRS
+   testResultSet
+   testResultSetOPDC
+   models
+   utils
 
 Indices and tables
 ==================
