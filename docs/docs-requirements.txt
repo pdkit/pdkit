@@ -1,2 +1,4 @@
 Sphinx>=7,<8
+sphinx-book-theme>=1.1,<2
+sphinx-copybutton>=0.5,<1
 sphinxcontrib-bibtex==2.5.0

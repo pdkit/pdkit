@@ -44,9 +44,14 @@ extensions = [
     'sphinx.ext.mathjax',
     'sphinx.ext.napoleon',
     'sphinx.ext.viewcode',
+    'sphinx_copybutton',
     'sphinxcontrib.bibtex',
 ]
 bibtex_bibfiles = ['references.bib']
+
+# Copybutton settings: strip Python/shell prompts when copying examples
+copybutton_prompt_text = r">>> |\.\.\. |\$ "
+copybutton_prompt_is_regexp = True
 
 # Napoleon settings (NumPy and Google style docstrings)
 napoleon_numpy_docstring = True
@@ -171,12 +176,21 @@ todo_include_todos = False
 
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
-#html_theme = 'classic'
+html_theme = 'sphinx_book_theme'
+html_title = 'PDkit'
 
 # Theme options are theme-specific and customize the look and feel of a theme
 # further.  For a list of options available for each theme, see the
 # documentation.
-#html_theme_options = {}
+html_theme_options = {
+    'repository_url': 'https://github.com/pdkit/pdkit',
+    'repository_branch': 'master',
+    'path_to_docs': 'docs',
+    'use_repository_button': True,
+    'use_issues_button': True,
+    'use_download_button': True,
+    'show_toc_level': 2,
+}
 
 # Add any paths that contain custom themes here, relative to this directory.
 #html_theme_path = []
@@ -200,7 +214,7 @@ todo_include_todos = False
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
 # so a file named "default.css" will overwrite the builtin "default.css".
-html_static_path = ['']
+html_static_path = []
 
 # Add any extra paths that contain custom files (such as robots.txt or
 # .htaccess) here, relative to this directory. These files are copied
