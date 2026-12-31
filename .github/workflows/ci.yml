@@ -54,8 +54,16 @@ jobs:
           test -f pdkit/voice_features/_bin/libeemd.so
           test -f pdkit/voice_features/_bin/libclose_ret.so
 
-      - name: Run test suite
-        run: make test
+      - name: Static analysis for NumPy 2.x removals (ruff NPY201)
+        run: ruff check --select NPY201 pdkit tests
+
+      - name: Run test suite (Pandas 2.3 staging flags + strict pdkit warnings)
+        env:
+          PDKIT_PANDAS3_STAGING: "1"
+        run: >
+          pytest -v tests
+          -W error::FutureWarning:pdkit
+          -W error::DeprecationWarning:pdkit
 
   build-sdist:
     name: Build & verify sdist

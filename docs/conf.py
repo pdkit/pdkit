@@ -73,7 +73,6 @@ intersphinx_mapping = {
 
 # Mock third-party C/scientific dependencies so Read the Docs builds without them
 autodoc_mock_imports = [
-    'future',
     'keras',
     'librosa',
     'llvmlite',
@@ -81,7 +80,6 @@ autodoc_mock_imports = [
     'numba',
     'numpy',
     'pandas',
-    'pandas_validator',
     'parselmouth',
     'PyEMD',
     'pywt',
@@ -89,7 +87,6 @@ autodoc_mock_imports = [
     'sklearn',
     'soundfile',
     'statsmodels',
-    'stumpy',
     'tqdm',
     'tsfresh',
 ]

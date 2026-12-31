@@ -9,7 +9,7 @@
 import logging
 import sys
 from pdkit.utils import load_data
-import pandas_validator as pv
+from pdkit import validation as pv
 
 
 class CloudUPDRSDataFrameValidator(pv.DataFrameValidator):

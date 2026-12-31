@@ -50,11 +50,11 @@ class Clinical_UPDRS:
     def __init__(self, labels_file_path, data_frame=None, data_frame_file_path=None):
         try:
             self.labels = pd.read_csv(labels_file_path).sort_values(by=['id'])
-            self.knns = np.array([])
+            self.knns = []
 
             if data_frame_file_path is not None:
                 data_frame = pd.read_csv(data_frame_file_path)
-                data_frame = data_frame.fillna(data_frame.mean())
+                data_frame = data_frame.fillna(data_frame.mean(numeric_only=True))
                 self.data_frame = data_frame.sort_values(by=['id'])
             else:
                 self.data_frame = data_frame.sort_values(by=['id'])

@@ -30,6 +30,7 @@ from tests.parity.tolerances import (
     assert_tier1_exact,
     assert_tier2_dsp,
     assert_tier3_solver,
+    canonical_dtype_family,
     is_same_os_and_blas,
 )
 
@@ -65,9 +66,13 @@ def _assert_df_snapshot_parity(
 ) -> None:
     assert_tier1_exact(actual_meta["shape"], expected_meta["shape"], f"{prefix}.shape")
     assert_tier1_exact(actual_meta["columns"], expected_meta["columns"], f"{prefix}.columns")
-    assert_tier1_exact(actual_meta["dtypes"], expected_meta["dtypes"], f"{prefix}.dtypes")
+    norm_actual_dtypes = {k: canonical_dtype_family(v) for k, v in actual_meta["dtypes"].items()}
+    norm_expected_dtypes = {k: canonical_dtype_family(v) for k, v in expected_meta["dtypes"].items()}
+    assert_tier1_exact(norm_actual_dtypes, norm_expected_dtypes, f"{prefix}.dtypes")
     assert_tier1_exact(
-        actual_meta["index_dtype"], expected_meta["index_dtype"], f"{prefix}.index_dtype"
+        canonical_dtype_family(actual_meta["index_dtype"]),
+        canonical_dtype_family(expected_meta["index_dtype"]),
+        f"{prefix}.index_dtype",
     )
     if "duration_ns" in expected_meta:
         assert_tier1_exact(
@@ -202,9 +207,22 @@ def test_legacy_3d_gait_processor_parity(golden):
     ):
         assert_tier2_dsp(actual[dsp_key], expected[dsp_key], f"gait.{dsp_key}")
 
+    # Legacy Phase 0 capture read df['mag_sum_acc'] after gp.gait() mutated it
+    # in place by demeaning. Under CoW-safe PR-M1, df['mag_sum_acc'] stays
+    # unmutated (matching loader output) and its demeaned form matches Phase 0.
+    assert_tier2_dsp(
+        actual_arrays["gait__mag_sum_acc"],
+        expected_arrays["loader__cloudupdrs_gait__mag_sum_acc"],
+        "gait__mag_sum_acc_unmutated",
+    )
+    assert_tier2_dsp(
+        actual_arrays["gait__mag_sum_acc"] - np.mean(actual_arrays["gait__mag_sum_acc"]),
+        expected_arrays["gait__mag_sum_acc"],
+        "gait__mag_sum_acc_demeaned",
+    )
+
     for dsp_arr in (
         "gait__resampled_msa",
-        "gait__mag_sum_acc",
         "gait__freeze_indexes",
         "gait__loco_freezes",
         "gait__xyz_step_regularity",
@@ -223,9 +241,16 @@ def test_legacy_3d_gait_processor_parity(golden):
 
 
 def test_voice_and_dual_imf_parity(golden):
+    from pdkit.voice_features.native.libeemd import eemd_hook
+
     _env, expected_all, expected_arrays, same_env = golden
     expected = expected_all["voice"]
     actual, actual_arrays = compute_voice_and_dual_imf_parity()
+
+    if actual["dual_imf"]["native_available"]:
+        assert eemd_hook._USING_NATIVE is True, (
+            "Compiled libeemd binary exists but eemd_hook did not load native path"
+        )
 
     for key, exp_sample in expected["samples"].items():
         act_sample = actual["samples"][key]

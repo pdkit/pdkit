@@ -71,12 +71,12 @@ class UPDRS:
         try:
             if data_frame_file_path is not None:
                 data_frame = pd.read_csv(data_frame_file_path)
-                data_frame = data_frame.fillna(data_frame.mean())
+                data_frame = data_frame.fillna(data_frame.mean(numeric_only=True))
                 self.data_frame = data_frame.sort_values(by=['id'])
             else:
                 self.data_frame = data_frame.sort_values(by=['id'])
 
-            self.clusters = np.array([])
+            self.clusters = []
             self.observations = [
                 "OT-RH",
                 "OT-LH",

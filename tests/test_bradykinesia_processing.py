@@ -7,7 +7,7 @@
 # Author(s): J.S. Pons
 
 import unittest
-import pandas_validator as pv
+from pdkit import validation as pv
 import pdkit
 
 

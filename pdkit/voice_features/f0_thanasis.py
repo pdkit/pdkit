@@ -102,7 +102,7 @@ def compute_f0_thanasis(data, fs, x=None, tstep=None, f0min=50, f0max=500):
         low_lim = int(np.ceil(fs/f0max))
         up_lim = int(np.floor(fs/f0min))
         d1 = np.sort(rho)[::-1]
-        d2 = np.argsort(rho)[::-1]
+        d2 = np.argsort(rho, kind="stable")[::-1]
 
         # Find first valid peak within limits
         m = 1

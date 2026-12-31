@@ -74,7 +74,7 @@ class Processor:
             Resampled and linearly interpolated data frame.
         """
         new_freq = np.round(1 / self.sampling_frequency, decimals=6)
-        df_resampled = data_frame.resample(str(new_freq) + 'S').mean(numeric_only=True)
+        df_resampled = data_frame.resample(f"{new_freq}s").mean(numeric_only=True)
 
         # f = interpolate.interp1d(data_frame.td, data_frame.mag_sum_acc)
         
@@ -108,9 +108,10 @@ class Processor:
             Sliced data frame with timestamps shifted to start at zero.
         """
         
-        df = data_frame.iloc[start: stop]
+        df = data_frame.iloc[start: stop].copy()
         # df.td = df.td - df.td[0]
-        df.index = pd.to_datetime(df.index.values - df.index.values[0])
+        if len(df) > 0:
+            df.index = pd.Timestamp(0) + (df.index - df.index[0])
         
         return df
     
@@ -149,11 +150,12 @@ class Processor:
         # and keep that information aswell.
         if centre:
             # de-mean
-            filtered_data_frame -= filtered_data_frame.mean()
+            filtered_data_frame = filtered_data_frame - filtered_data_frame.mean()
             
             for col in filtered_data_frame:
-                first_zero_crossing = np.argwhere(filtered_data_frame[col] > 0)[0][0]
-                filtered_data_frame[col][:first_zero_crossing] = 0
+                first_zero_crossing = int(np.argwhere(filtered_data_frame[col].to_numpy() > 0)[0][0])
+                col_idx = filtered_data_frame.columns.get_loc(col)
+                filtered_data_frame.iloc[:first_zero_crossing, col_idx] = 0
         
         # No python3 support :(
         # if {*keep_cols}.issubset(filtered_data_frame.columns):
@@ -181,8 +183,9 @@ class Processor:
         pandas.DataFrame
             Input data frame with an added ``'filtered_signal'`` column.
         """
+        data_frame = data_frame.copy()
         b, a = signal.butter(self.filter_order, 2 * self.cutoff_frequency / self.sampling_frequency, 'high', analog=False)
-        filtered_signal = signal.lfilter(b, a, data_frame.mag_sum_acc.values)
+        filtered_signal = signal.lfilter(b, a, data_frame.mag_sum_acc.to_numpy(dtype=np.float64, copy=False))
         data_frame['filtered_signal'] = filtered_signal
 
         logging.debug("filter signal")

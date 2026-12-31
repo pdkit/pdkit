@@ -82,12 +82,12 @@ class TremorProcessor:
             :rtype: pandas.DataFrame
 
         """
-        df_resampled = data_frame.resample(str(1 / self.sampling_frequency) + 'S').mean()
+        df_resampled = data_frame.resample(f"{1 / self.sampling_frequency}s").mean()
 
         f = interpolate.interp1d(data_frame.td, data_frame.mag_sum_acc)
 
-        new_timestamp = np.arange(data_frame.td[0], data_frame.td[-1], 1.0 / self.sampling_frequency)
-        df_resampled.mag_sum_acc = f(new_timestamp)
+        new_timestamp = np.arange(data_frame.td.iloc[0], data_frame.td.iloc[-1], 1.0 / self.sampling_frequency)
+        df_resampled["mag_sum_acc"] = f(new_timestamp)
 
         logging.debug("resample signal")
         return df_resampled.interpolate(method='linear')
@@ -108,8 +108,9 @@ class TremorProcessor:
             :return: input data frame with an added ``'filtered_signal'`` column
             :rtype: pandas.DataFrame
         """
+        data_frame = data_frame.copy()
         b, a = signal.butter(self.filter_order, 2*self.cutoff_frequency/self.sampling_frequency,'high', analog=False)
-        filtered_signal = signal.lfilter(b, a, data_frame[ts].values)
+        filtered_signal = signal.lfilter(b, a, data_frame[ts].to_numpy(dtype=np.float64, copy=False))
         data_frame['filtered_signal'] = filtered_signal
 
         logging.debug("filter signal")
@@ -560,6 +561,7 @@ class TremorProcessor:
             :rtype: pandas.DataFrame
         """
 
+        data_frame = data_frame.copy()
         mean_signal = np.mean(data_frame.mag_sum_acc)
         data_frame['dc_mag_sum_acc'] = data_frame.mag_sum_acc - mean_signal
         logging.debug("dc remove signal")

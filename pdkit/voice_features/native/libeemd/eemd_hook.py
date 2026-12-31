@@ -27,22 +27,23 @@ def _resolve_libeemd_path():
     """
     libname = _bin_lib_name()
 
-    # packaged location: voice_features/_bin/libeemd.*
-    # __package__ here should be "voice_features.native.libeemd"
-    # so we reference the top-level package explicitly:
-    try:
-        import voice_features  # noqa
-        with resources.as_file(resources.files("voice_features") / "_bin" / libname) as p:
-            if p.exists():
-                return str(p)
-    except Exception:
-        pass
+    # packaged location: pdkit/voice_features/_bin/libeemd.*
+    for pkg_name in ("pdkit.voice_features", "voice_features"):
+        try:
+            with resources.as_file(resources.files(pkg_name) / "_bin" / libname) as p:
+                if p.exists():
+                    return str(p)
+        except Exception:
+            pass
 
-    # dev fallback: same directory as this hook (useful in local builds)
+    # editable/dev fallback relative to pdkit/voice_features/
     here = os.path.dirname(__file__)
-    candidate = os.path.join(here, libname)
-    if os.path.exists(candidate):
-        return candidate
+    for candidate in (
+        os.path.join(os.path.dirname(os.path.dirname(here)), "_bin", libname),
+        os.path.join(here, libname),
+    ):
+        if os.path.exists(candidate):
+            return candidate
 
     # last resort: let the OS loader try PATH / LD_LIBRARY_PATH
     return libname  # may still work if user added folder to PATH
@@ -136,7 +137,10 @@ def _load_native_fast_eemd(lib_path: str):
 try:
     _lib_path = _resolve_libeemd_path()
     fast_eemd = _load_native_fast_eemd(_lib_path)
+    _USING_NATIVE = True
 except Exception as e:
+    _USING_NATIVE = False
+
     def fast_eemd(signal, **kwargs):
         if _PyEMD is None:
             raise RuntimeError(

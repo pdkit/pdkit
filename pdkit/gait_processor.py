@@ -6,24 +6,15 @@
 #
 # Author: Cosmin Stamate 
 
-from __future__ import division
-from __future__ import unicode_literals
-from __future__ import print_function
-from __future__ import absolute_import
-from builtins import super
-from builtins import int
-from builtins import range
-from future import standard_library
-standard_library.install_aliases()
-
 import numpy as np
+import pandas as pd
 
 from pywt import wavedec
 
 from pdkit.processor import Processor
 from pdkit.gait_time_series import GaitTimeSeries
 
-import matplotlib.pylab as plt
+import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 
 from pdkit.utils import (load_data,
@@ -275,11 +266,11 @@ class GaitProcessor(Processor):
 
         # Find maximum peaks of smoothed data:
         dummy, ipeaks_smooth = self.heel_strikes(data)
-        data = data.values
+        data = data.to_numpy(dtype=np.float64, copy=True)
 
         # Compute number of samples between peaks using the real part of the FFT:
         interpeak = compute_interpeak(data, self.sampling_frequency)
-        decel = np.int(np.round(self.stride_fraction * interpeak))
+        decel = int(np.round(self.stride_fraction * interpeak))
 
         # Find maximum peaks close to maximum peaks of smoothed data:
         ipeaks = []
@@ -291,8 +282,10 @@ class GaitProcessor(Processor):
         # Compute the average vector for each deceleration phase:
         vectors = []
         for ipeak in ipeaks:
-            decel_vectors = np.asarray([[data_frame.x[i], data_frame.y[i], data_frame.z[i]]
-                                        for i in range(ipeak - decel, ipeak)])
+            decel_vectors = np.asarray(
+                [[data_frame.x.iloc[i], data_frame.y.iloc[i], data_frame.z.iloc[i]]
+                 for i in range(ipeak - decel, ipeak)]
+            )
             vectors.append(np.mean(decel_vectors, axis=0))
 
         # Compute the average deceleration vector and take the opposite direction:
@@ -316,7 +309,7 @@ class GaitProcessor(Processor):
         """
         
         # Demean data:
-        data = x.values
+        data = x.to_numpy(dtype=np.float64, copy=True)
         data -= data.mean()
     
         # TODO: fix this
@@ -341,7 +334,7 @@ class GaitProcessor(Processor):
 
         # Compute number of samples between peaks using the real part of the FFT:
         interpeak = compute_interpeak(data, self.sampling_frequency)
-        decel = np.int(interpeak / 2)
+        decel = int(interpeak / 2)
 
         # Find maximum peaks close to maximum peaks of smoothed data:
         strikes_idx = []
@@ -409,10 +402,14 @@ class GaitProcessor(Processor):
             return self.gait_regularity_symmetry(x, average_step_duration, average_stride_duration)
         
         else:
-            coefficients, _ = autocorrelate(x, unbias=1, normalize=2)
+            # Demean a copy explicitly (historically heel_strikes demeaned x in place
+            # via .values, which breaks under Pandas 3.0 Copy-on-Write).
+            data = np.asarray(x, dtype=np.float64).copy()
+            data -= data.mean()
+            coefficients, _ = autocorrelate(data, unbias=1, normalize=2)
 
-            step_period = np.int(np.round(1 / average_step_duration))
-            stride_period = np.int(np.round(1 / average_stride_duration))
+            step_period = int(np.round(1 / average_step_duration))
+            stride_period = int(np.round(1 / average_stride_duration))
 
             step_regularity = coefficients[step_period]
             stride_regularity = coefficients[stride_period]
@@ -494,8 +491,8 @@ class GaitProcessor(Processor):
         sd_stride_durations = np.mean((np.std(stride_durations1),
                                     np.std(stride_durations2)))
 
-        step_period = np.int(np.round(1 / avg_step_duration))
-        stride_period = np.int(np.round(1 / avg_stride_duration))
+        step_period = int(np.round(1 / avg_step_duration))
+        stride_period = int(np.round(1 / avg_stride_duration))
 
         step_regularity, stride_regularity, symmetry = self.gait_regularity_symmetry(data,
                                                                                      average_step_duration=avg_step_duration, 
@@ -619,16 +616,17 @@ class GaitProcessor(Processor):
         
         # add some checks to see if dictionary is in the right format!
         
+        data_frame = data_frame.copy()
         data_frame['segmentation'] = 'unknown'
         
         for i, (k, v) in enumerate(segmentation_dictionary.items()):
             for start, end in v:                
-                if type(start) != np.datetime64:
+                if not isinstance(start, (np.datetime64, pd.Timestamp)):
                     if start < 0: start = 0
                     if end > data_frame.size: end = data_frame.size
                     
-                    start = data_frame.index.values[start]
-                    end = data_frame.index.values[end]
+                    start = data_frame.index[start]
+                    end = data_frame.index[end]
                     
                 data_frame.loc[start: end, 'segmentation'] = k
         
@@ -657,9 +655,9 @@ class GaitProcessor(Processor):
 
         for i, (k, v) in enumerate(segmentation_dictionary.items()):
             for start, end in v:
-                if type(start) != np.datetime64:
-                    start = data.index.values[start]
-                    end = data.index.values[end]
+                if not isinstance(start, (np.datetime64, pd.Timestamp)):
+                    start = data.index[start]
+                    end = data.index[end]
 
                 plt.axvspan(start, end, color=colors[i], alpha=0.5)
 

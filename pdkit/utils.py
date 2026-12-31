@@ -16,7 +16,7 @@ import numpy as np
 from scipy.fftpack import rfft, fftfreq
 from scipy.signal import butter, lfilter, correlate, freqz
 
-import matplotlib.pylab as plt
+import matplotlib.pyplot as plt
 
 import scipy.signal as sig
 from numpy import array
@@ -49,7 +49,7 @@ def load_cloudupdrs_data(filename, convert_times=1000000000.0):
     # data_m = pd.read_table(filename, sep=',', header=None)
     try:
         data_m = np.genfromtxt(filename, delimiter=',', invalid_raise=False)
-        date_times = pd.to_datetime((data_m[:, 0] - data_m[0, 0]))
+        date_times = pd.to_datetime((data_m[:, 0] - data_m[0, 0]), unit='ns')
         time_difference = (data_m[:, 0] - data_m[0, 0]) / convert_times
         magnitude_sum_acceleration = \
             np.sqrt(data_m[:, 1] ** 2 + data_m[:, 2] ** 2 + data_m[:, 3] ** 2)
@@ -92,7 +92,7 @@ def load_opdc_data(filename, convert_times=1000000000.0):
     try:
         data_m = np.genfromtxt(filename, delimiter=',', invalid_raise=False)
         data_m[:, 0] = data_m[:, 0] * 1000000000
-        date_times = pd.to_datetime((data_m[:, 0] - data_m[0, 0]))
+        date_times = pd.to_datetime((data_m[:, 0] - data_m[0, 0]), unit='ns')
         time_difference = (data_m[:, 0] - data_m[0, 0]) / convert_times
         magnitude_sum_acceleration = \
             np.sqrt(data_m[:, 1] ** 2 + data_m[:, 2] ** 2 + data_m[:, 3] ** 2)
@@ -123,7 +123,7 @@ def get_sampling_rate_from_timestamp(d):
     """
     # group on minutes as pandas gives us the same second number
     # for seconds belonging to different minutes
-    minutes = d.groupby(d.index.minute)
+    minutes = d.groupby(d.index.minute, observed=True)
 
     # get the first minute (0) since we normalised the time above
     sampling_rate = d.iloc[minutes.indices[0]].index.second.value_counts().mean()
@@ -143,7 +143,7 @@ def load_segmented_data(filename):
         :rtype: pandas.DataFrame
     """
     data = pd.read_csv(filename, index_col=0)
-    data.index = data.index.astype(np.datetime64)
+    data.index = pd.to_datetime(data.index)
 
     return data
 
@@ -164,7 +164,7 @@ def load_freeze_data(filename):
     """
     data = pd.read_csv(filename, delimiter=' ', header=None,)
     data.columns = ['td', 'ankle_f', 'ankle_v', 'ankle_l', 'leg_f', 'leg_v', 'leg_l', 'x', 'y', 'z', 'anno']
-    data.td = data.td - data.td[0]
+    data.td = data.td - data.td.iloc[0]
 
     # the dataset specified it uses ms
     date_time = pd.to_datetime(data.td, unit='ms')
@@ -269,11 +269,11 @@ def load_accapp_data(filename, convert_times=1000.0):
         ``mag_sum_acc`` columns.
     """
     df = pd.read_csv(filename, sep='\t', header=None)
-    df.drop(columns=[0, 5], inplace=True)
+    df = df.drop(columns=[0, 5])
     df.columns = ['td', 'x', 'y', 'z']
-    df.td = (df.td - df.td[0])
-    df.index = pd.to_datetime(df.td * convert_times * 1000)
-    df.td = df.td / convert_times
+    df['td'] = df['td'] - df['td'].iloc[0]
+    df.index = pd.to_datetime(df['td'] * convert_times * 1000, unit='ns')
+    df['td'] = df['td'] / convert_times
     del df.index.name
     df['mag_sum_acc'] = np.sqrt(df.x ** 2 + df.y ** 2 + df.z ** 2)
     return df
@@ -304,9 +304,9 @@ def load_mpower_data(filename, convert_times=1000000000.0):
         :type convert_times: float
     """
     raw_data = pd.read_json(filename)
-    date_times = pd.to_datetime(raw_data.timestamp * convert_times - raw_data.timestamp[0] * convert_times)
-    time_difference = (raw_data.timestamp - raw_data.timestamp[0])
-    time_difference = time_difference.values
+    t0 = raw_data.timestamp.iloc[0]
+    date_times = pd.to_datetime(raw_data.timestamp * convert_times - t0 * convert_times, unit='ns')
+    time_difference = (raw_data.timestamp - t0).to_numpy(dtype=np.float64, copy=False)
     magnitude_sum_acceleration = \
         np.sqrt(raw_data.x.values ** 2 + raw_data.y.values ** 2 + raw_data.z.values ** 2)
     data = {'td': time_difference, 'x': raw_data.x.values, 'y': raw_data.y.values,
@@ -341,7 +341,7 @@ def load_finger_tapping_cloudupdrs_data(filename, convert_times=1000.0):
 
     """
     data_m = np.genfromtxt(filename, delimiter=',', invalid_raise=False, skip_footer=1)
-    date_times = pd.to_datetime((data_m[:, 0] - data_m[0, 0]))
+    date_times = pd.to_datetime((data_m[:, 0] - data_m[0, 0]), unit='ns')
     time_difference = (data_m[:, 0] - data_m[0, 0]) / convert_times
     data = {'td': time_difference, 'action_type': data_m[:, 2],'x': data_m[:, 3], 'y': data_m[:, 4],
             'x_target': data_m[:, 7], 'y_target': data_m[:, 8]}
@@ -374,7 +374,7 @@ def load_finger_tapping_opdc_data(filename, convert_times=1000000000.0):
     """
     data_m = np.genfromtxt(filename, delimiter=',', invalid_raise=False, skip_footer=1)
     data_m[:, 0] = data_m[:, 0] * 1000000000
-    date_times = pd.to_datetime((data_m[:, 0] - data_m[0, 0]))
+    date_times = pd.to_datetime((data_m[:, 0] - data_m[0, 0]), unit='ns')
     time_difference = (data_m[:, 0] - data_m[0, 0]) / convert_times
     data = {'td': time_difference, 'x': data_m[:, 1], 'y': data_m[:, 2]}
     data['action_type'] = 1.0
@@ -412,7 +412,7 @@ def load_reaction_opdc_data(filename, convert_times=1000000000.0):
     """
     data_m = np.genfromtxt(filename, delimiter=',', invalid_raise=False, skip_footer=1)
     data_m[:, 0] = data_m[:, 0] * convert_times
-    date_times = pd.to_datetime((data_m[:, 0] - data_m[0, 0]))
+    date_times = pd.to_datetime((data_m[:, 0] - data_m[0, 0]), unit='ns')
     time_difference = (data_m[:, 0] - data_m[0, 0]) / convert_times
     data = {'td': time_difference, 'x': data_m[:, 1], 'y': data_m[:, 2], 'bVis': data_m[:, 3]!= 0, 'bPres': data_m[:, 4]==1 }
     data_frame = pd.DataFrame(data, index=date_times, columns=['td', 'x', 'y', 'bVis', 'bPres'])
@@ -424,9 +424,9 @@ def load_finger_tapping_mpower_data(filename, button_left_rect, button_right_rec
         This method loads data in the `mpower <https://www.synapse.org/#!Synapse:syn4993293/wiki/247859>`_ format
     """
     raw_data = pd.read_json(filename)
-    date_times = pd.to_datetime(raw_data.TapTimeStamp * convert_times - raw_data.TapTimeStamp[0] * convert_times)
-    time_difference = (raw_data.TapTimeStamp - raw_data.TapTimeStamp[0])
-    time_difference = time_difference.values
+    t0 = raw_data.TapTimeStamp.iloc[0]
+    date_times = pd.to_datetime(raw_data.TapTimeStamp * convert_times - t0 * convert_times, unit='ns')
+    time_difference = (raw_data.TapTimeStamp - t0).to_numpy(dtype=np.float64, copy=False)
     x = []
     y = []
     x_target = []
@@ -643,11 +643,11 @@ def compute_interpeak(data, sample_rate):
     f_signal = rfft(data)
 
     # Maximum non-zero frequency:
-    imax_freq = np.argsort(f_signal)[-2]
+    imax_freq = np.argsort(f_signal, kind='stable')[-2]
     freq = np.abs(freqs[imax_freq])
 
     # Inter-peak samples:
-    interpeak = np.int(np.round(sample_rate / freq))
+    interpeak = int(np.round(sample_rate / freq))
 
     return interpeak
 
@@ -782,7 +782,7 @@ def autocorrelate(data, unbias=2, normalize=2):
 
     # Autocorrelation:
     coefficients = correlate(data, data, 'full')
-    size = np.int(coefficients.size/2)
+    size = int(coefficients.size/2)
     coefficients = coefficients[size:]
     N = coefficients.size
 
@@ -874,8 +874,8 @@ def BellmanKSegment(x,k):
     # Returns array containg the index for the endpoint of each segment in ascending order
 
     n = x.size
-    cost = np.matrix(np.ones(shape=(k,n))*np.inf)
-    startLoc = np.zeros(shape=(k,n), dtype=int)
+    cost = np.full(shape=(k, n), fill_value=np.inf, dtype=np.float64)
+    startLoc = np.zeros(shape=(k, n), dtype=int)
 
     #Calculate residuals for all possible segments O(n^2)
     res = np.zeros(shape=(n,n)) # Each segment begins at index i and ends at index j inclusive.
@@ -929,8 +929,8 @@ def ExpandSegmentIndicies(endPoint):
     startPoint = -1
     lbls = np.array([])
     for segment in range(endPoint.size):
-        lbls = np.append( arr=lbls ,values=np.repeat(segment, np.int(endPoint[segment]-startPoint)) )
-        startPoint = endPoint[segment]
+        lbls = np.append( arr=lbls ,values=np.repeat(segment, int(endPoint[segment].item() - startPoint)) )
+        startPoint = endPoint[segment].item()
     return lbls
 
 
@@ -1061,7 +1061,7 @@ def plot_walks_turns(df, window=[1, 1, 1]):
     for w in walks:
 
         plt.plot(w, df[w], 'o')
-        plt.text(np.mean(w, dtype=np.int), top_of_graph, len(w), fontsize=22)
+        plt.text(int(np.mean(w)), top_of_graph, len(w), fontsize=22)
         #plt.vlines(x=w, ymin=contour_heights[w], ymax=df[w])
 
     for t in turns:

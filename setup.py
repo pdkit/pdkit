@@ -222,7 +222,6 @@ setup(
         # ML/feature extraction
         "scikit-learn>=1.3,<1.8",        # modern sklearn w/ Py3.11 wheels
         "tsfresh>=0.21.0",               # fixes for SciPy>=1.15 and NumPy>=2
-        "stumpy>=1.13.0",                # depends on numba; Py3.11 now supported
 
         # Plotting / utils
         "matplotlib>=3.7",               # Matplotlib follows NEP29; Py3.11 OK
@@ -235,25 +234,19 @@ setup(
         # DL front-end (leave backend choice to user; TF/JAX/PyTorch optional)
         "keras>=3,<4",
 
-        # Legacy helper; harmless on Py3 but kept for compatibility
-        "future>=0.18.3",
-        
         "PyWavelets>=1.3,<2.0",
         "librosa>=0.9,<1.0",
         "EMD-signal>=1.6.4,<2.0",
-
-        "wheel>=0.38.4"
-
     ],
 
     setup_requires=[
         'cmake>=3.12'
     ],
 
-    # Optional replacement for the unmaintained pandas_validator
+    # Optional DataFrame validation via Pandera (core uses pdkit.validation)
     extras_require={
         "validation": [
-            "pandera[pandas]>=0.20"      # modern DataFrame validation
+            "pandera[pandas]>=0.30"      # modern DataFrame validation (Pandas 2 & 3)
         ]
     },
 

@@ -7,7 +7,7 @@
 import unittest
 
 import numpy as np
-import pandas_validator as pv
+from pdkit import validation as pv
 # import pdkit
 
 # import sys

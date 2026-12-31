@@ -12,7 +12,7 @@ clean:
 
 dev:
 	pip install -r requirements.txt
-	pip install --upgrade pip wheel "setuptools<81" build twine pytest
+	pip install --upgrade pip wheel "setuptools<81" build twine pytest ruff
 	pip install -e .
 	pip freeze
 
