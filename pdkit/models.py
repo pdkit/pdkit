@@ -1,5 +1,4 @@
-"""Summary
-"""
+"""Neural network model builders (RCL, VOICE CNN, and DNN) for PDkit."""
 import inspect
 
 from keras.models import Model
@@ -17,7 +16,25 @@ from keras.layers.merge import add
 from keras.layers.advanced_activations import LeakyReLU
 
 
-def time_steps(input, conv_layer, time_conv_layer, padding):    
+def time_steps(input, conv_layer, time_conv_layer, padding):
+    """Apply a 1D convolution block followed by recurrent shared-weight steps and pooling.
+
+    Parameters
+    ----------
+    input : keras.Tensor
+        Input tensor to the recurrent convolutional block.
+    conv_layer : list
+        Outer convolution descriptor ``[(filters, kernel_size), (pool_size, strides), alpha, dropout]``.
+    time_conv_layer : list
+        Recurrent step descriptor ``[(filters, kernel_size), (pool_size, strides), alpha, dropout, timesteps]``.
+    padding : str
+        Convolution and pooling padding mode (e.g. ``'same'`` or ``'valid'``).
+
+    Returns
+    -------
+    keras.Tensor
+        Output tensor after recurrent steps, max pooling, and dropout.
+    """    
     conv = Conv1D(conv_layer[0][0], conv_layer[0][1], padding=padding)(input)
     batch = BatchNormalization()(conv)
     act = LeakyReLU(alpha=conv_layer[2])(batch)
@@ -34,6 +51,24 @@ def time_steps(input, conv_layer, time_conv_layer, padding):
     return drop
 
 def shared_weights_steps(input, outer_conv, time_conv_layer, padding):
+    """Unroll recurrent 1D convolution steps with shared weights and residual addition.
+
+    Parameters
+    ----------
+    input : keras.Tensor
+        Input tensor to the first recurrent step.
+    outer_conv : keras.Tensor
+        Feed-forward convolution output added at each recurrent step.
+    time_conv_layer : list
+        Recurrent step descriptor ``[(filters, kernel_size), (pool_size, strides), alpha, dropout, timesteps]``.
+    padding : str
+        Convolution padding mode (e.g. ``'same'`` or ``'valid'``).
+
+    Returns
+    -------
+    keras.Tensor
+        Output tensor after all recurrent time steps.
+    """
     for i in range(time_conv_layer[4]):
         if i == 0:
             _c2 = Conv1D(time_conv_layer[0][0], time_conv_layer[0][1], padding=padding)
@@ -56,29 +91,31 @@ def RCL(input_shape,
         padding='same', 
         optimizer='adam',
         loss='binary_crossentropy'):
-    """Summary
-    
-    Args:
-        input_shape (tuple): The shape of the input layer.
-        output_nodes (int): Number of nodes in the output layer. It depends on the loss function used.
-        rec_conv_layers (list): RCL descriptor 
-                                [
-                                  [
-                                    [(filter, kernel), (pool_size, stride), leak, drop],
-                                    [(filter, kernel), (pool_size, stride), leak, drop],
-                                    [(filter, kernel), (pool_size, stride), leak, drop, timesteps],
-                                  ],
-                                  ...
-                                  [
-                                    [],[],[]
-                                  ]
-                                ]
-        dense_layers (TYPE): Dense layer descriptor [[fully_connected, leak, drop], ... []]
-        padding (str, optional): Type of padding for conv and pooling layers
-        optimizer (str or object optional): Keras optimizer as string or keras optimizer
-    
-    Returns:
-        model: The compiled Kears model, ready for training.
+    """Build and compile a Recurrent Convolutional Layer (RCL) 1D network.
+
+    Parameters
+    ----------
+    input_shape : tuple[int, ...]
+        Shape of the input layer excluding the batch dimension.
+    rec_conv_layers : list
+        Nested RCL block descriptors, each containing three entries
+        ``[(filters, kernel), (pool_size, stride), alpha, dropout]`` with an
+        additional ``timesteps`` element on the third entry.
+    dense_layers : list
+        Dense layer descriptors of the form ``[units, alpha, dropout]``.
+    output_layer : list, optional
+        Output layer specification ``[units, activation]`` (default: ``[1, 'sigmoid']``).
+    padding : str, optional
+        Padding mode for convolution and pooling layers (default: ``'same'``).
+    optimizer : str or object, optional
+        Keras optimizer name or instance (default: ``'adam'``).
+    loss : str, optional
+        Keras loss function name (default: ``'binary_crossentropy'``).
+
+    Returns
+    -------
+    keras.Model
+        Compiled Keras model ready for training.
     """
     
     inputs = Input(shape=input_shape)
@@ -120,18 +157,29 @@ def VOICE(input_shape,
            padding='same', 
            optimizer='adam',
            loss='binary_crossentropy'):
-    """Conv1D CNN used primarily for voice data.
-    
-    Args:
-        input_shape (tuple): The shape of the input layer
-        targets (int): Number of targets
-        conv_layers (list): Conv layer descriptor [[(filter, kernel), (pool_size, stride), leak, drop], ... []]
-        dense_layers (TYPE): Dense layer descriptor [[fully_connected, leak, drop]]
-        padding (str, optional): Type of padding for conv and pooling layers
-        optimizer (str or object optional): Keras optimizer as string or keras optimizer
-    
-    Returns:
-        TYPE: model, build_arguments
+    """Build and compile a 1D Convolutional Neural Network for voice data.
+
+    Parameters
+    ----------
+    input_shape : tuple[int, ...]
+        Shape of the input layer excluding the batch dimension.
+    conv_layers : list
+        Convolution layer descriptors ``[(filters, kernel), (pool_size, stride), alpha, dropout]``.
+    dense_layers : list
+        Dense layer descriptors ``[units, alpha, dropout]``.
+    output_layer : list, optional
+        Output layer specification ``[units, activation]`` (default: ``[1, 'sigmoid']``).
+    padding : str, optional
+        Padding mode for convolution and pooling layers (default: ``'same'``).
+    optimizer : str or object, optional
+        Keras optimizer name or instance (default: ``'adam'``).
+    loss : str, optional
+        Keras loss function name (default: ``'binary_crossentropy'``).
+
+    Returns
+    -------
+    keras.Model
+        Compiled Keras model ready for training.
     """
 
     inputs = Input(shape=input_shape)
@@ -167,16 +215,25 @@ def DNN(input_shape,
            output_layer=[1, 'sigmoid'],
            optimizer='adam',
            loss='binary_crossentropy'):
-    """Summary
-    
-    Args:
-        input_shape (list): The shape of the input layer
-        targets (int): Number of targets
-        dense_layers (list): Dense layer descriptor [fully_connected]
-        optimizer (str or object optional): Keras optimizer as string or keras optimizer
-    
-    Returns:
-        TYPE: model, build_arguments
+    """Build and compile a feed-forward Deep Neural Network (DNN).
+
+    Parameters
+    ----------
+    input_shape : tuple[int, ...]
+        Shape of the input layer excluding the batch dimension.
+    dense_layers : list[int]
+        Hidden layer widths (each followed by ReLU, batch normalization, and 0.3 dropout).
+    output_layer : list, optional
+        Output layer specification ``[units, activation]`` (default: ``[1, 'sigmoid']``).
+    optimizer : str or object, optional
+        Keras optimizer name or instance (default: ``'adam'``).
+    loss : str, optional
+        Keras loss function name (default: ``'binary_crossentropy'``).
+
+    Returns
+    -------
+    keras.Model
+        Compiled Keras model ready for training.
     """
 
     inputs = Input(shape=input_shape)

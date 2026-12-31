@@ -6,11 +6,15 @@ Contents:
 .. toctree::
    :maxdepth: 2
 
+   processor
    tremor
    gait
    tapping
    voice
    react
+   qoi
+   quicktest
+   models
    utils
    testResultSet
    testResultSetOPDC

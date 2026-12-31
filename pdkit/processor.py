@@ -15,28 +15,26 @@ from scipy import signal, fft
 from .utils import get_sampling_rate_from_timestamp, butter_lowpass_filter
 
 class Processor:
-    """
-       This is the main Processor class. Once the data is loaded it will be
-       accessible at data_frame, where it looks like:
-       data_frame.x, data_frame.y, data_frame.z: x, y, z components of the acceleration
-       data_frame.index is the datetime-like index
-       
-       This values are recommended by the author of the pilot study [1]
-       
-       sampling_frequency = 100.0Hz
-       cutoff_frequency = 2.0Hz
-       filter_order = 2
-       window = 256
-       lower_frequency = 2.0Hz
-       upper_frequency = 10.0Hz
+    """Base signal-processing class for accelerometer time series.
 
-       [1] Developing a tool for remote digital assessment of Parkinson s disease
-            Kassavetis	P,	Saifee	TA,	Roussos	G,	Drougas	L,	Kojovic	M,	Rothwell	JC,	Edwards	MJ,	Bhatia	KP
-            
-       [2] The use of the fast Fourier transform for the estimation of power spectra: A method based 
-            on time averaging over short, modified periodograms (IEEE Trans. Audio Electroacoust. 
-            vol. 15, pp. 70-73, 1967)
-            P. Welch
+    Once loaded, the input ``data_frame`` provides ``x``, ``y``, ``z``, and
+    ``mag_sum_acc`` columns with a ``DatetimeIndex``. Default parameter values
+    follow the CloudUPDRS pilot study (:cite:`p-Kassavetis2015`).
+
+    Parameters
+    ----------
+    sampling_frequency : float, optional
+        Target sampling frequency in Hz (default: ``100.0``).
+    cutoff_frequency : float, optional
+        Butterworth filter cutoff frequency in Hz (default: ``2.0``).
+    filter_order : int, optional
+        Order of the Butterworth filter (default: ``2``).
+    window : int, optional
+        FFT / spectral analysis window length in samples (default: ``256``).
+    lower_frequency : float, optional
+        Lower frequency bound in Hz (default: ``2.0``).
+    upper_frequency : float, optional
+        Upper frequency bound in Hz (default: ``10.0``).
     """
 
     def __init__(self, sampling_frequency=100.0, cutoff_frequency=2.0, filter_order=2,
@@ -63,13 +61,17 @@ class Processor:
 
 
     def resample_signal(self, data_frame):
-        """
-            Convenience method for frequency conversion and resampling of data frame. 
-            Object must have a DatetimeIndex. After re-sampling, this methods interpolate the time magnitude sum 
-            acceleration values and the x,y,z values of the data frame acceleration
+        """Resample and linearly interpolate a time-indexed data frame to ``self.sampling_frequency``.
 
-            :param data_frame: the data frame to resample
-            :param str sampling_frequency: the sampling frequency. Default is 100Hz, as recommended by the author of the pilot study [1]
+        Parameters
+        ----------
+        data_frame : pandas.DataFrame
+            Time series data frame with a :class:`pandas.DatetimeIndex`.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Resampled and linearly interpolated data frame.
         """
         new_freq = np.round(1 / self.sampling_frequency, decimals=6)
         df_resampled = data_frame.resample(str(new_freq) + 'S').mean(numeric_only=True)
@@ -89,6 +91,22 @@ class Processor:
         
 
     def cut_data_frame(self, data_frame, start=0, stop=-1):
+        """Slice a data frame by positional indices and reset its index relative to ``start``.
+
+        Parameters
+        ----------
+        data_frame : pandas.DataFrame
+            Input time-indexed data frame.
+        start : int, optional
+            Inclusive starting row index (default: ``0``).
+        stop : int, optional
+            Exclusive ending row index (default: ``-1``).
+
+        Returns
+        -------
+        pandas.DataFrame
+            Sliced data frame with timestamps shifted to start at zero.
+        """
         
         df = data_frame.iloc[start: stop]
         # df.td = df.td - df.td[0]
@@ -97,16 +115,26 @@ class Processor:
         return df
     
     def filter_data_frame(self, data_frame, centre=False, keep_cols=['anno']):
-        """
-            This method filters a data frame signal as suggested in [1]. First step is to high pass filter the data
-            frame using a butter Butterworth digital and analog filter 
-            (https://docs.scipy.org/doc/scipy-0.14.0/reference/generated/scipy.signal.butter.html). Then the method 
-            filter the data frame along one-dimension using a digital filter. 
-            (https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.lfilter.html)
+        """Apply a Butterworth low-pass filter column-wise across a data frame.
 
-            :param data_frame: the data frame    
-            :param str cutoff_frequency: The path to load data from
-            :param str filter_order: format of the file. Default is CloudUPDRS. Set to mpower for mpower data.
+        Uses :func:`pdkit.utils.butter_lowpass_filter` with
+        ``self.sampling_frequency``, ``self.cutoff_frequency``, and
+        ``self.filter_order``.
+
+        Parameters
+        ----------
+        data_frame : pandas.DataFrame
+            Input time series data frame.
+        centre : bool, optional
+            If ``True``, de-mean each column and zero samples prior to the
+            first positive crossing (default: ``False``).
+        keep_cols : list[str], optional
+            Columns copied back unfiltered from ``data_frame`` (default: ``['anno']``).
+
+        Returns
+        -------
+        pandas.DataFrame or None
+            Filtered data frame, or ``None`` if any column in ``keep_cols`` is absent.
         """        
         b_f = lambda x: butter_lowpass_filter(x.values, self.sampling_frequency, cutoff=self.cutoff_frequency, order=self.filter_order)
         filtered_data_frame = data_frame.apply(b_f, 0)
@@ -137,16 +165,21 @@ class Processor:
         return filtered_data_frame
 
     def filter_signal(self, data_frame):
-        """
-            This method filters a data frame signal as suggested in [1]. First step is to high pass filter the data
-            frame using a butter Butterworth digital and analog filter 
-            (https://docs.scipy.org/doc/scipy-0.14.0/reference/generated/scipy.signal.butter.html). Then the method 
-            filter the data frame along one-dimension using a digital filter. 
-            (https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.lfilter.html)
+        """High-pass filter ``data_frame.mag_sum_acc`` with a Butterworth digital filter.
 
-            :param data_frame: the data frame    
-            :param str cutoff_frequency: The path to load data from
-            :param str filter_order: format of the file. Default is CloudUPDRS. Set to mpower for mpower data.
+        Designs the filter with :func:`scipy.signal.butter` and applies it with
+        :func:`scipy.signal.lfilter`, storing the output in
+        ``data_frame['filtered_signal']``.
+
+        Parameters
+        ----------
+        data_frame : pandas.DataFrame
+            Input data frame containing ``mag_sum_acc``.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Input data frame with an added ``'filtered_signal'`` column.
         """
         b, a = signal.butter(self.filter_order, 2 * self.cutoff_frequency / self.sampling_frequency, 'high', analog=False)
         filtered_signal = signal.lfilter(b, a, data_frame.mag_sum_acc.values)
@@ -157,12 +190,21 @@ class Processor:
 
 
     def fft_signal(self, data_frame):
-        """
-            This method perform Fast Fourier Transform on the data frame using a hanning window
-            (https://docs.scipy.org/doc/scipy-0.14.0/reference/generated/scipy.signal.hann.html)
+        """Compute the FFT over the central ``self.window`` samples using a Hann window.
 
-            :param data_frame: the data frame
-            :param str window: hanning window size
+        Parameters
+        ----------
+        data_frame : pandas.DataFrame
+            Data frame containing ``filtered_signal`` and ``td`` columns.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Data frame with ``'filtered_signal'``, ``'transformed_signal'``,
+            and ``'dt'`` columns.
+
+        .. seealso::
+            :func:`scipy.signal.windows.hann`
         """
         signal_length = len(data_frame.filtered_signal.values)
         ll = int ( signal_length / 2 - self.window / 2 )

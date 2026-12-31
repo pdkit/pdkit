@@ -115,7 +115,13 @@ jobs:
           import sys
 
           checks = {
-              "docs/_build/html/tremor.html": ["TremorProcessor", "TremorTimeSeries"],
+              "docs/_build/html/processor.html": ["Processor", "resample_signal", "cut_data_frame"],
+              "docs/_build/html/tremor.html": [
+                  "TremorProcessor",
+                  "TremorTimeSeries",
+                  "tsfresh.readthedocs.io",
+                  "docs.scipy.org",
+              ],
               "docs/_build/html/gait.html": ["GaitProcessor", "GaitTimeSeries", "speed_of_gait"],
               "docs/_build/html/tapping.html": ["FingerTappingProcessor", "FingerTappingTimeSeries"],
               "docs/_build/html/voice.html": [
@@ -126,7 +132,10 @@ jobs:
                   "extract_voice_analysis_features_as_dict",
               ],
               "docs/_build/html/react.html": ["ReactionProcessor", "ReactionTimeSeries"],
-              "docs/_build/html/utils.html": ["load_data", "butter_lowpass_filter"],
+              "docs/_build/html/qoi.html": ["QoIProcessor", "window_data"],
+              "docs/_build/html/quicktest.html": ["QuickTest", "top_observations", "scikit-learn.org"],
+              "docs/_build/html/models.html": ["RCL", "VOICE", "DNN", "time_steps", "shared_weights_steps"],
+              "docs/_build/html/utils.html": ["load_data", "butter_lowpass_filter", "BellmanKSegment"],
               "docs/_build/html/testResultSet.html": ["TestResultSet"],
               "docs/_build/html/testResultSetOPDC.html": ["TestResultSetOPDC"],
               "docs/_build/html/updrs.html": ["UPDRS"],

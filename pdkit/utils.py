@@ -109,6 +109,18 @@ def load_opdc_data(filename, convert_times=1000000000.0):
         logging.error("Unexpected error on load data method: %s", sys.exc_info()[0])
 
 def get_sampling_rate_from_timestamp(d):
+    """Estimate the sampling rate (in Hz) from a DataFrame's ``DatetimeIndex``.
+
+    Parameters
+    ----------
+    d : pandas.DataFrame
+        Time series data frame indexed by timestamps.
+
+    Returns
+    -------
+    float
+        Estimated mean sampling frequency in Hz.
+    """
     # group on minutes as pandas gives us the same second number
     # for seconds belonging to different minutes
     minutes = d.groupby(d.index.minute)
@@ -137,6 +149,19 @@ def load_segmented_data(filename):
 
 
 def load_freeze_data(filename):
+    """Load Daphnet Freezing of Gait dataset files.
+
+    Parameters
+    ----------
+    filename : str
+        Path to a space-delimited Daphnet freezing-of-gait file.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Time-indexed accelerometer data frame with ``td``, sensor axes,
+        ``anno``, and ``mag_sum_acc`` columns.
+    """
     data = pd.read_csv(filename, delimiter=' ', header=None,)
     data.columns = ['td', 'ankle_f', 'ankle_v', 'ankle_l', 'leg_f', 'leg_v', 'leg_l', 'x', 'y', 'z', 'anno']
     data.td = data.td - data.td[0]
@@ -157,6 +182,19 @@ def load_freeze_data(filename):
 
 
 def load_huga_data(filepath):
+    """Load HuGaDB tab-delimited gait accelerometer data.
+
+    Parameters
+    ----------
+    filepath : str
+        Path to a HuGaDB ``.txt`` file.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Synthetic-timestamp indexed data frame with ``x``, ``y``, ``z``,
+        ``mag_sum_acc``, and ``td`` columns.
+    """
     data = pd.read_csv(filepath, delimiter='\t', comment='#')
 
     # this dataset does not have timestamps so we had to infer the sampling rate from the description
@@ -190,6 +228,18 @@ def load_huga_data(filepath):
 
 
 def load_physics_data(filename):
+    """Load CSV accelerometer data exported by Physics Toolbox Sensor Suite.
+
+    Parameters
+    ----------
+    filename : str
+        Path to the CSV file containing ``time``, ``x``, ``y``, and ``z`` columns.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Time-indexed data frame with ``x``, ``y``, ``z``, and ``mag_sum_acc`` columns.
+    """
     dd = pd.read_csv(filename)
     dd['mag_sum_acc'] = np.sqrt(dd.x ** 2 + dd.y ** 2 + dd.z ** 2)
     dd.index = pd.to_datetime(dd.time, unit='s')
@@ -203,6 +253,21 @@ def load_physics_data(filename):
 
 
 def load_accapp_data(filename, convert_times=1000.0):
+    """Load tab-delimited accelerometer recordings from the AccApp format.
+
+    Parameters
+    ----------
+    filename : str
+        Path to the tab-delimited input file.
+    convert_times : float, optional
+        Divisor converting raw timestamps to seconds (default: ``1000.0``).
+
+    Returns
+    -------
+    pandas.DataFrame
+        Time-indexed data frame with ``td``, ``x``, ``y``, ``z``, and
+        ``mag_sum_acc`` columns.
+    """
     df = pd.read_csv(filename, sep='\t', header=None)
     df.drop(columns=[0, 5], inplace=True)
     df.columns = ['td', 'x', 'y', 'z']
@@ -787,6 +852,23 @@ def smoothing_window(data, window=[1, 1, 1]):
 
 
 def BellmanKSegment(x,k):
+    """Segment a univariate time series into ``k`` contiguous regions.
+
+    Uses Bellman dynamic programming to minimize the sum of squared residuals
+    from each segment's mean.
+
+    Parameters
+    ----------
+    x : numpy.ndarray
+        One-dimensional univariate signal to segment.
+    k : int
+        Number of contiguous segments.
+
+    Returns
+    -------
+    numpy.ndarray
+        Per-sample integer segment labels in ``[0, k - 1]``.
+    """
     # Divide a univariate time-series, x, into k contiguous segments
     # Cost is the sum of the squared residuals from the mean of each segment
     # Returns array containg the index for the endpoint of each segment in ascending order
@@ -832,6 +914,18 @@ def BellmanKSegment(x,k):
     return ExpandSegmentIndicies(endPoint)
 
 def ExpandSegmentIndicies(endPoint):
+    """Expand segment endpoint indices into a per-sample label array.
+
+    Parameters
+    ----------
+    endPoint : numpy.ndarray
+        Ascending inclusive endpoint indices for each segment.
+
+    Returns
+    -------
+    numpy.ndarray
+        One-dimensional array assigning each sample to its segment index.
+    """
     startPoint = -1
     lbls = np.array([])
     for segment in range(endPoint.size):
@@ -860,12 +954,30 @@ def plot_segmentation(data, peaks, segment_indexes, figsize=(10, 5)):
 
 
 def DisplayBellmanK(data, ix):
+    """Plot a signal with samples coloured by Bellman k-segmentation labels.
+
+    Parameters
+    ----------
+    data : numpy.ndarray
+        One-dimensional signal array.
+    ix : numpy.ndarray
+        Segment label for each sample, as returned by :func:`BellmanKSegment`.
+    """
     plt.plot(data);
     for segment in np.unique(ix):
         plt.plot(np.where(ix == segment)[0],data[np.where(ix == segment)[0]],'o')
     plt.show()
 
 def plot_walk_turn_segments(data, window=[1, 1, 1]):
+    """Plot detected peaks and prominences coloured by walk/turn cluster.
+
+    Parameters
+    ----------
+    data : numpy.ndarray
+        One-dimensional gait accelerometer signal.
+    window : list[int], optional
+        Smoothing window ``[border, smoothing, border]`` (default: ``[1, 1, 1]``).
+    """
     c, pk, p = cluster_walk_turn(data, window=window)
 
     contour_heights = data[pk] - p
@@ -929,6 +1041,15 @@ def separate_walks_turns(data, window=[1, 1, 1]):
 
 
 def plot_walks_turns(df, window=[1, 1, 1]):
+    """Plot separated walk and turn segments overlaid on a gait signal.
+
+    Parameters
+    ----------
+    df : numpy.ndarray or pandas.Series
+        One-dimensional gait accelerometer signal.
+    window : list[int], optional
+        Smoothing window ``[border, smoothing, border]`` (default: ``[1, 1, 1]``).
+    """
 
     clusters, peaks, promis = cluster_walk_turn(df, window=window)
     walks, turns = separate_walks_turns(df, window=window)

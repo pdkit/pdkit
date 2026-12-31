@@ -17,7 +17,7 @@ from pdkit.utils import window_features
 class QoIProcessor(object):
     """
         Quality of Information processor based on a recurrent convolutional network.
-        Supervised learning method that has been used to classify accelerometer signal (collected through the cloudUPDRS app) according to qulity.
+        Supervised learning method that has been used to classify accelerometer signal (collected through the cloudUPDRS app) according to quality.
         The method has been used in a binary fashion (good vs bad signals) but this can easily do multiclass classification.
         Initializing this processor will instantiate a model and the model uses the keras api: https://keras.io.
 
@@ -62,6 +62,24 @@ class QoIProcessor(object):
                        )
     
     def window_data(self, x, y=None, window_size=100, overlap=10):
+        """Split a sequence into overlapping windows suitable for QoI classification.
+
+        Parameters
+        ----------
+        x : numpy.ndarray
+            Input signal array of shape ``(n_samples, ...)``.
+        y : Any, optional
+            Optional class label replicated once per generated window.
+        window_size : int, optional
+            Number of samples per window (default: ``100``).
+        overlap : int, optional
+            Number of overlapping samples between consecutive windows (default: ``10``).
+
+        Returns
+        -------
+        numpy.ndarray or tuple[numpy.ndarray, list]
+            Windowed feature array, or ``(features, labels)`` when ``y`` is provided.
+        """
         
         idx = window_features(np.arange(x.shape[0]), window_size, overlap)
         
