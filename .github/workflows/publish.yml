@@ -1,0 +1,118 @@
+name: Publish to PyPI
+
+on:
+  push:
+    tags:
+      - "[0-9]*.[0-9]*.[0-9]*"
+      - "v[0-9]*.[0-9]*.[0-9]*"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-tag:
+    name: Verify tag matches package version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Validate semver tag format and version match
+        run: |
+          python - <<'EOF'
+          import os
+          import re
+          import sys
+
+          tag = os.environ["GITHUB_REF_NAME"]
+          if not re.fullmatch(r"v?[0-9]+(\.[0-9]+){2,3}", tag):
+              sys.exit(f"Tag {tag!r} does not match expected semver format")
+
+          with open("pdkit/_version.py", encoding="utf-8") as f:
+              match = re.search(r'__version__\s*=\s*"([^"]+)"', f.read())
+          if not match:
+              sys.exit("Could not find __version__ in pdkit/_version.py")
+
+          version = match.group(1)
+          normalized_tag = tag[1:] if tag.startswith("v") else tag
+          if normalized_tag != version:
+              sys.exit(
+                  f"Git tag {tag!r} does not match pdkit/_version.py ({version!r})"
+              )
+
+          print(f"Verified tag {tag!r} matches version {version!r}")
+          EOF
+
+  test:
+    name: Run CI checks
+    needs: verify-tag
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build source distribution
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Install build tooling
+        run: python -m pip install --upgrade pip build twine
+
+      - name: Build sdist
+        run: python -m build --sdist
+
+      - name: Check distribution metadata and contents
+        run: |
+          twine check dist/*
+          python - <<'EOF'
+          import glob
+          import sys
+          import tarfile
+
+          sdists = glob.glob("dist/*.tar.gz")
+          assert len(sdists) == 1, f"Expected 1 sdist, found: {sdists}"
+          with tarfile.open(sdists[0], "r:gz") as tf:
+              binaries = [
+                  name for name in tf.getnames()
+                  if name.endswith((".so", ".dylib", ".dll"))
+              ]
+          if binaries:
+              sys.exit(f"Compiled binaries found in sdist: {binaries}")
+          print(f"Verified clean sdist: {sdists[0]}")
+          EOF
+
+      - name: Upload distribution artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-package-distributions
+          path: dist/
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/pdkit
+    permissions:
+      id-token: write
+    steps:
+      - name: Download distribution artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish package to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

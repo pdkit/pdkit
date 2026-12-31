@@ -12,7 +12,7 @@ clean:
 
 dev:
 	pip install -r requirements.txt
-	pip install --upgrade pip wheel setuptools twine
+	pip install --upgrade pip wheel "setuptools<81" build twine
 	pip install -e .
 	pip freeze
 
@@ -25,5 +25,4 @@ test:
 	python tests/test_voice_processor.py
 
 package:
-	python setup.py sdist
-	python setup.py bdist_wheel --universal
+	python -m build --sdist
