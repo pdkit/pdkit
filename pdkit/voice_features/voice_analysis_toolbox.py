@@ -10,6 +10,33 @@ from pdkit.voice_features import (
 )
 
 def voice_analysis(data, fs=None, f0_alg='SWIPE'):
+    """Extract the comprehensive Tsanas dysphonia voice feature vector.
+
+    Computes jitter, shimmer, HNR/NHR, Glottis Quotient (GQ), VFER, GNE, PPE,
+    MFCCs (static, delta, delta-delta), multi-level wavelet features, DFA,
+    RPDE, IMF ratios, and voice activity ratio from either an audio file path
+    or a 1D waveform array.
+
+    Parameters
+    ----------
+    data : str or array_like
+        Path to a WAV/audio file (loaded via :func:`librosa.load`) or a 1D
+        audio waveform array.
+    fs : float, optional
+        Sampling frequency in Hz. Required when ``data`` is an array; inferred
+        from the file when ``data`` is a path.
+    f0_alg : str, optional
+        Fundamental frequency estimation algorithm label (default: ``'SWIPE'``).
+
+    Returns
+    -------
+    measures_vector : numpy.ndarray
+        One-dimensional vector of extracted dysphonia features.
+    measures_names : list[str]
+        Feature names aligned with ``measures_vector``.
+    F0 : numpy.ndarray
+        Estimated fundamental frequency contour in Hz.
+    """
     logging.debug("Starting voice analysis...")
 
     if isinstance(data, str):
@@ -193,6 +220,18 @@ def voice_analysis(data, fs=None, f0_alg='SWIPE'):
 
 
 def ordinal(n):
+    """Format a non-negative integer with its English ordinal suffix (e.g. ``1 -> '1st'``).
+
+    Parameters
+    ----------
+    n : int
+        Integer to format.
+
+    Returns
+    -------
+    str
+        Ordinal string representation.
+    """
     if n == 0:
         return "0th"
     if 10 <= n % 100 <= 20:
@@ -203,11 +242,28 @@ def ordinal(n):
 
 
 def estimate_f0(data, fs, f0_alg='SWIPE', f0min=50, f0max=500):
-    """
-    Fundamental frequency estimation dispatcher:
-    - Uses SHRP if available
-    - Otherwise SWIPE
-    - Falls back to Thanasis method
+    """Estimate the fundamental frequency contour using the requested backend.
+
+    Uses :func:`librosa.pyin` when ``f0_alg='SWIPE'`` and falls back to
+    :func:`pdkit.voice_features.f0_thanasis.compute_f0_thanasis`.
+
+    Parameters
+    ----------
+    data : array_like
+        One-dimensional audio waveform.
+    fs : float
+        Sampling frequency in Hz.
+    f0_alg : str, optional
+        Pitch-tracking algorithm selector (default: ``'SWIPE'``).
+    f0min : float, optional
+        Minimum fundamental frequency in Hz (default: ``50``).
+    f0max : float, optional
+        Maximum fundamental frequency in Hz (default: ``500``).
+
+    Returns
+    -------
+    numpy.ndarray
+        Estimated F0 contour in Hz.
     """
     f0_alg = f0_alg.upper()
 

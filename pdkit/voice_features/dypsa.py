@@ -37,8 +37,8 @@ def v_dypsa(s, fs, config=None, verbose=True, target_fs=None, debug=True):
     """
     Derive glottal closure instances from speech
     
-    Parameters:
-    -----------
+    Parameters
+    ----------
     s : array_like
         Speech signal
     fs : float
@@ -53,8 +53,8 @@ def v_dypsa(s, fs, config=None, verbose=True, target_fs=None, debug=True):
     debug : bool, optional
         Print debugging information
         
-    Returns:
-    --------
+    Returns
+    -------
     gci : ndarray
         Vector of glottal closure sample numbers (in original fs)
     goi : ndarray
@@ -216,8 +216,8 @@ def lpcauto(s, p, step, dur):
     """
     LPC analysis using autocorrelation method with Hamming window
     
-    Parameters:
-    -----------
+    Parameters
+    ----------
     s : array_like
         Input signal
     p : int
@@ -227,8 +227,8 @@ def lpcauto(s, p, step, dur):
     dur : int
         Window duration in samples
         
-    Returns:
-    --------
+    Returns
+    -------
     ar : ndarray
         LPC coefficients [frames x (p+1)]
     e : ndarray
@@ -294,8 +294,8 @@ def lpcifilt(s, ar, k, step):
     """
     Compute LPC inverse filter (prediction residual)
     
-    Parameters:
-    -----------
+    Parameters
+    ----------
     s : array_like
         Input signal
     ar : ndarray
@@ -305,8 +305,8 @@ def lpcifilt(s, ar, k, step):
     step : int
         Step size in samples
         
-    Returns:
-    --------
+    Returns
+    -------
     r : ndarray
         Prediction residual
     """
@@ -333,8 +333,8 @@ def xewgrdel(u, fs, config, debug=True):
     """
     Compute group delay using EW method
     
-    Parameters:
-    -----------
+    Parameters
+    ----------
     u : array_like
         Input signal (residual)
     fs : float
@@ -342,8 +342,8 @@ def xewgrdel(u, fs, config, debug=True):
     config : DypsaConfig
         Configuration
         
-    Returns:
-    --------
+    Returns
+    -------
     tew : ndarray
         Zero crossing positions
     sew : ndarray
@@ -401,15 +401,15 @@ def zerocros(x, mode='a'):
     """
     Find zero crossings in a signal
     
-    Parameters:
-    -----------
+    Parameters
+    ----------
     x : array_like
         Input signal
     mode : str
         'p' for positive-going, 'n' for negative-going, 'a' for all
         
-    Returns:
-    --------
+    Returns
+    -------
     idx : ndarray
         Indices of zero crossings
     slopes : ndarray
@@ -452,15 +452,15 @@ def psp(g, fs):
     """
     Calculate phase slope projections
     
-    Parameters:
-    -----------
+    Parameters
+    ----------
     g : array_like
         Group delay function
     fs : float
         Sampling frequency
         
-    Returns:
-    --------
+    Returns
+    -------
     z : ndarray
         Projected zero crossing positions
     """
@@ -537,8 +537,8 @@ def frobfun(sp, p, m, offset):
     """
     Compute Frobenius norm measure
     
-    Parameters:
-    -----------
+    Parameters
+    ----------
     sp : array_like
         Pre-emphasized speech signal
     p : int
@@ -548,8 +548,8 @@ def frobfun(sp, p, m, offset):
     offset : int
         Window offset
         
-    Returns:
-    --------
+    Returns
+    -------
     frob : ndarray
         Frobenius norm measure
     """
@@ -580,8 +580,8 @@ def fnrg(gcic, frob, fs, config):
     """
     Compute Frobenius energy cost
     
-    Parameters:
-    -----------
+    Parameters
+    ----------
     gcic : ndarray
         GCI candidates (positions)
     frob : ndarray
@@ -591,8 +591,8 @@ def fnrg(gcic, frob, fs, config):
     config : DypsaConfig
         Configuration
         
-    Returns:
-    --------
+    Returns
+    -------
     Cfn : ndarray
         Energy costs
     """
@@ -619,8 +619,8 @@ def dpgci(gcic, s, Ch, fnwav, fs, config, debug=False):
     """
     Dynamic programming to choose best GCIs
     
-    Parameters:
-    -----------
+    Parameters
+    ----------
     gcic : ndarray
         GCI candidates [N x 2]
     s : ndarray
@@ -636,8 +636,8 @@ def dpgci(gcic, s, Ch, fnwav, fs, config, debug=False):
     debug : bool
         Print debug info
         
-    Returns:
-    --------
+    Returns
+    -------
     gci : ndarray
         Selected GCI positions
     """
@@ -863,15 +863,15 @@ def simplegci2goi(gci, pr):
     """
     Estimate glottal opening instants
     
-    Parameters:
-    -----------
+    Parameters
+    ----------
     gci : array_like
         Glottal closure instants
     pr : float
         Closed phase fraction
         
-    Returns:
-    --------
+    Returns
+    -------
     goi : ndarray
         Glottal opening instants
     """

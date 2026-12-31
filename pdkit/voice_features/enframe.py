@@ -1,6 +1,24 @@
 import numpy as np
 
 def compute_enframe(x, win, hop=None):
+    """Split a 1D signal into overlapping windowed frames.
+
+    Parameters
+    ----------
+    x : array_like
+        One-dimensional input signal.
+    win : int or array_like
+        Frame length (a Hamming window is generated) or explicit 1D window weights.
+    hop : int, optional
+        Frame hop size in samples (default: ``frame_len // 2``).
+
+    Returns
+    -------
+    frames : numpy.ndarray
+        Windowed frames of shape ``(n_frames, frame_len)``.
+    tc : numpy.ndarray
+        Centre sample index of each frame, shape ``(n_frames,)``.
+    """
     x = np.asarray(x, dtype=float).reshape(-1)
     if np.isscalar(win):
         frame_len = int(win)

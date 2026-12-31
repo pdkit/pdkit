@@ -2,6 +2,30 @@ import numpy as np
 from .filters import frq2mel, mel2frq
 
 def mel_filterbank(n_fft, fs, n_mels, fmin=0.0, fmax=None, power=False, endpoint_taper=True):
+    """Construct a triangular Mel-spaced filterbank matrix.
+
+    Parameters
+    ----------
+    n_fft : int
+        FFT length in samples.
+    fs : float
+        Sampling frequency in Hz.
+    n_mels : int
+        Number of Mel filterbank channels.
+    fmin : float, optional
+        Lowest filterbank frequency in Hz (default: ``0.0``).
+    fmax : float, optional
+        Highest filterbank frequency in Hz (default: ``fs / 2.0``).
+    power : bool, optional
+        Retained for API compatibility (default: ``False``).
+    endpoint_taper : bool, optional
+        Apply triangular tapering at the first and last filters (default: ``True``).
+
+    Returns
+    -------
+    numpy.ndarray
+        Filterbank matrix of shape ``(n_mels, n_fft // 2 + 1)``.
+    """
     if fmax is None:
         fmax = fs / 2.0
 

@@ -115,6 +115,12 @@ jobs:
           import sys
 
           checks = {
+              "docs/_build/html/features.html": [
+                  "Feature Reference",
+                  "tsfresh.readthedocs.io",
+                  "compute_rpde",
+                  "compute_wavedec_features",
+              ],
               "docs/_build/html/processor.html": ["Processor", "resample_signal", "cut_data_frame"],
               "docs/_build/html/tremor.html": [
                   "TremorProcessor",
@@ -130,6 +136,15 @@ jobs:
                   "extract_features",
                   "extract_voice_analysis_features",
                   "extract_voice_analysis_features_as_dict",
+              ],
+              "docs/_build/html/voice_features.html": [
+                  "voice_analysis",
+                  "compute_dfa",
+                  "compute_rpde",
+                  "compute_ppe",
+                  "compute_jitter_shimmer",
+                  "compute_wavedec_features",
+                  "melcepst",
               ],
               "docs/_build/html/react.html": ["ReactionProcessor", "ReactionTimeSeries"],
               "docs/_build/html/qoi.html": ["QoIProcessor", "window_data"],

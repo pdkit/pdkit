@@ -3,6 +3,28 @@ from scipy.signal import lfilter
 
 
 def compute_ppe(F0_track: np.ndarray, hc_ref_hz: float = 120.0, ar_order: int = 10) -> float:
+    """Compute Pitch Period Entropy (PPE) from a fundamental frequency contour.
+
+    Transforms ``F0_track`` to a log-relative pitch scale, removes smooth
+    vibrato/drift via an autoregressive whitening filter
+    (:func:`scipy.signal.lfilter`), and returns the normalized Shannon entropy
+    of the residual pitch histogram.
+
+    Parameters
+    ----------
+    F0_track : numpy.ndarray
+        One-dimensional fundamental frequency contour in Hz.
+    hc_ref_hz : float, optional
+        Reference pitch in Hz used for log scaling (default: ``120.0``).
+    ar_order : int, optional
+        Order of the linear-prediction whitening filter (default: ``10``).
+
+    Returns
+    -------
+    float
+        Normalized Pitch Period Entropy in ``[0, 1]``, or ``numpy.nan`` if
+        insufficient valid F0 values are present.
+    """
     F0_valid = np.asarray(F0_track)
     F0_valid = F0_valid[np.isfinite(F0_valid) & (F0_valid > 0)]
     if F0_valid.size == 0:

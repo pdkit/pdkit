@@ -4,12 +4,43 @@ from pdkit.voice_features.tkeo import compute_tkeo
 from pdkit.voice_features.native.libeemd.eemd_hook import fast_eemd
 
 def log_bb(x):
+    """Compute the natural logarithm with safe handling of zero and negative values.
+
+    Parameters
+    ----------
+    x : array_like
+        Input numeric values.
+
+    Returns
+    -------
+    numpy.ndarray
+        Element-wise natural logarithm with zeros mapped to ``0``.
+    """
     x = np.asarray(x)
     x_safe = np.where(x <= 0, 1e-12, x)
     result = np.log(x_safe)
     return np.where(x == 0, 0, result)
 
-def compute_imf_measure(data, downsample_factor=None):  
+def compute_imf_measure(data, downsample_factor=None):
+    """Compute Intrinsic Mode Function (IMF) SNR and NSR ratios via EEMD.
+
+    Decomposes the voice waveform into Intrinsic Mode Functions using the
+    native ``libeemd`` C library (falling back to ``PyEMD`` when unavailable)
+    and computes energy, Teager-Kaiser energy, and entropy ratios between
+    lower- and higher-order IMFs.
+
+    Parameters
+    ----------
+    data : array_like
+        One-dimensional voice waveform.
+    downsample_factor : int, optional
+        Optional decimation stride applied when ``len(data) > 50000``.
+
+    Returns
+    -------
+    numpy.ndarray
+        Six-element array ``[IMF_SNR_SEO, IMF_SNR_TKEO, IMF_SNR_entropy, IMF_NSR_SEO, IMF_NSR_TKEO, IMF_NSR_entropy]``.
+    """
     if downsample_factor is not None and len(data) > 50000:
         data = data[::downsample_factor]
     

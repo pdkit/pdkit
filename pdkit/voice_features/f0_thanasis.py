@@ -1,7 +1,35 @@
 import numpy as np
 import scipy.signal
 
-def compute_f0_thanasis(data, fs, x=None, tstep=None, f0min=50, f0max=500):  
+def compute_f0_thanasis(data, fs, x=None, tstep=None, f0min=50, f0max=500):
+    """Estimate the fundamental frequency (F0) contour via window-normalized autocorrelation.
+
+    Divides the signal into Gaussian-windowed frames (:func:`scipy.signal.windows.gaussian`),
+    normalizes the signal autocorrelation by the window autocorrelation, and
+    parabolically interpolates the dominant lag peak within ``[f0min, f0max]``.
+
+    Parameters
+    ----------
+    data : array_like
+        One-dimensional audio waveform.
+    fs : float
+        Sampling frequency in Hz.
+    x : int, optional
+        Analysis window length in samples (default: ``int(0.04 * fs)``).
+    tstep : int, optional
+        Frame hop size in samples (default: ``int(0.01 * fs)``).
+    f0min : float, optional
+        Minimum plausible fundamental frequency in Hz (default: ``50``).
+    f0max : float, optional
+        Maximum plausible fundamental frequency in Hz (default: ``500``).
+
+    Returns
+    -------
+    f0 : numpy.ndarray
+        Estimated F0 contour in Hz (``numpy.nan`` for unvoiced/silent frames).
+    f0_times : numpy.ndarray
+        Frame timestamps in milliseconds.
+    """
     data = np.asarray(data)
     if x is None:
         x = int(0.04 * fs)
