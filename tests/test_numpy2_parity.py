@@ -57,3 +57,23 @@ def test_nep50_gait_float32_input_promotes_to_float64_internally():
     strikes32, idx32 = gp.heel_strikes(df32["x"])
     np.testing.assert_array_equal(idx32, idx64)
     np.testing.assert_allclose(strikes32, strikes64, rtol=1e-10, atol=1e-12)
+
+
+def test_nep50_voice_float32_promotes_to_float64():
+    """librosa.load returns float32; voice_analysis must promote to float64 under NEP 50."""
+    from pdkit.voice_features.voice_analysis_toolbox import voice_analysis
+
+    rng = np.random.default_rng(42)
+    fs = 8000
+    t = np.arange(fs) / fs
+    sig32 = (0.5 * np.sin(2.0 * np.pi * 150.0 * t) + 0.05 * rng.standard_normal(fs)).astype(
+        np.float32
+    )
+    sig64 = sig32.astype(np.float64)
+
+    v32, names32, f0_32 = voice_analysis(sig32, fs=fs)
+    v64, names64, f0_64 = voice_analysis(sig64, fs=fs)
+    assert names32 == names64
+    assert v32.dtype == np.float64
+    np.testing.assert_allclose(v32, v64, rtol=1e-12, atol=1e-12, equal_nan=True)
+    np.testing.assert_allclose(f0_32, f0_64, rtol=1e-12, atol=1e-12, equal_nan=True)

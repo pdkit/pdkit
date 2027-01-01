@@ -638,7 +638,8 @@ def compute_interpeak(data, sample_rate):
         >>> interpeak = compute_interpeak(data, sample_rate)
     """
 
-    # Real part of FFT:
+    # Real part of FFT (enforce float64 for NEP 50 precision stability):
+    data = np.asarray(data, dtype=np.float64)
     freqs = fftfreq(data.size, d=1.0/sample_rate)
     f_signal = rfft(data)
 

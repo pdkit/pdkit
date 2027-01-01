@@ -136,7 +136,7 @@ class GaitProcessor(Processor):
             jStart = jPos - self.window
             time.append(jPos)
 
-            y = data[int(jStart):int(jPos)]
+            y = np.asarray(data[int(jStart):int(jPos)], dtype=np.float64)
             y = y - np.mean(y)
 
             Y = np.fft.fft(y, int(self.window))

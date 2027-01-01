@@ -44,6 +44,9 @@ def voice_analysis(data, fs=None, f0_alg='SWIPE'):
     elif fs is None:
         raise ValueError("If input is a vector, sampling frequency fs must be provided.")
 
+    # Promote float32 waveforms (e.g. from librosa.load) to float64 so NumPy 2.x
+    # NEP 50 weak-scalar rules do not keep normalization/resample/IMF in float32.
+    data = np.asarray(data, dtype=np.float64)
     data = data - np.mean(data)
     data = data / (np.max(np.abs(data)) + 1e-6)
 
