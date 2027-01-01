@@ -60,7 +60,8 @@ napoleon_use_param = True
 napoleon_use_rtype = True
 
 # Intersphinx mappings for external scientific and feature-extraction libraries
-intersphinx_timeout = 15
+intersphinx_timeout = 30
+intersphinx_cache_limit = 5
 intersphinx_mapping = {
     'python': ('https://docs.python.org/3', None),
     'numpy': ('https://numpy.org/doc/stable/', None),

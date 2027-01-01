@@ -1,0 +1,105 @@
+name: Tier 1+2 Private Real-Corpus Parity
+
+# Runs Track B real-session parity (cloudUPDRS, OPDC, HopkinsPD) on merge to
+# master, release tags, nightly schedule, or manual dispatch when enabled via
+# repository variable ENABLE_PRIVATE_PARITY_CI=true.
+#
+# Supports either:
+#   1. A private self-hosted runner with PDKIT_DATA_DIR & PDKIT_PRIVATE_GOLDEN_DIR mounted, or
+#   2. An encrypted private archive fetched from secrets.PRIVATE_CORPUS_URL and
+#      decrypted with secrets.PRIVATE_CORPUS_AGE_KEY into ephemeral $RUNNER_TEMP.
+#
+# Zero raw participant files or PII are ever committed or uploaded in artifacts;
+# only anonymized parity_report.json and parity_report.md are archived.
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - "v*"
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parity-private-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  private-real-corpus:
+    name: Track B Real Corpus (cloudUPDRS · OPDC · HopkinsPD)
+    if: vars.ENABLE_PRIVATE_PARITY_CI == 'true'
+    runs-on: ${{ vars.PRIVATE_PARITY_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: |
+            pyproject.toml
+            setup.py
+
+      - name: Install Linux system & GSL build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libsndfile1 \
+            cmake \
+            build-essential \
+            libgsl-dev \
+            pkg-config \
+            age
+
+      - name: Install PDkit [all,dev]
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[all,dev]" "pandas>=3.0,<4.0"
+
+      - name: Stage encrypted private corpus into ephemeral RUNNER_TEMP (if configured)
+        if: env.PRIVATE_CORPUS_URL != '' && env.PRIVATE_CORPUS_AGE_KEY != ''
+        shell: bash
+        env:
+          PRIVATE_CORPUS_URL: ${{ secrets.PRIVATE_CORPUS_URL }}
+          PRIVATE_CORPUS_AGE_KEY: ${{ secrets.PRIVATE_CORPUS_AGE_KEY }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/pdkit_private"
+          curl -fsSL "${PRIVATE_CORPUS_URL}" -o "${RUNNER_TEMP}/corpus.tar.gz.age"
+          printf '%s\n' "${PRIVATE_CORPUS_AGE_KEY}" > "${RUNNER_TEMP}/age.key"
+          chmod 600 "${RUNNER_TEMP}/age.key"
+          age -d -i "${RUNNER_TEMP}/age.key" "${RUNNER_TEMP}/corpus.tar.gz.age" | \
+            tar -xz -C "${RUNNER_TEMP}/pdkit_private"
+          rm -f "${RUNNER_TEMP}/age.key" "${RUNNER_TEMP}/corpus.tar.gz.age"
+          echo "PDKIT_DATA_DIR=${RUNNER_TEMP}/pdkit_private/data" >> "$GITHUB_ENV"
+          echo "PDKIT_PRIVATE_GOLDEN_DIR=${RUNNER_TEMP}/pdkit_private/golden_private/v1.5.0" >> "$GITHUB_ENV"
+
+      - name: Run Track B Tier 1 + Tier 2 stratified parity gate
+        shell: bash
+        env:
+          PDKIT_REQUIRE_PRIVATE_DATA: "1"
+        run: |
+          pytest -v tests \
+            -m "parity_full or parity_statistical" \
+            --parity-report-dir parity_reports/tier2_private
+
+      - name: Wipe ephemeral private workspace
+        if: always()
+        shell: bash
+        run: rm -rf "${RUNNER_TEMP}/pdkit_private" "${RUNNER_TEMP}/age.key" "${RUNNER_TEMP}/corpus.tar.gz.age"
+
+      - name: Upload anonymized Tier 2 real-corpus agreement summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tier2-real-corpus-agreement
+          path: parity_reports/tier2_private/
+          retention-days: 30
