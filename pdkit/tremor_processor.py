@@ -130,14 +130,14 @@ class TremorProcessor:
         signal_length = len(data_frame.filtered_signal.values)
         ll = int(signal_length / 2 - self.window / 2)
         rr = int(signal_length / 2 + self.window / 2)
-        msa = data_frame.filtered_signal[ll:rr].values
+        msa = data_frame.filtered_signal.iloc[ll:rr].to_numpy(dtype=np.float64, copy=False)
         hann_window = signal.windows.hann(self.window)
 
         msa_window = (msa * hann_window)
         transformed_signal = fft.fft(msa_window)
 
         data = {'filtered_signal': msa_window, 'transformed_signal': transformed_signal,
-                'dt': data_frame.td[ll:rr].values}
+                'dt': data_frame.td.iloc[ll:rr].to_numpy(dtype=np.float64, copy=False)}
 
         data_frame_fft = pd.DataFrame(data, index=data_frame.index[ll:rr],
                                       columns=['filtered_signal', 'transformed_signal', 'dt'])
