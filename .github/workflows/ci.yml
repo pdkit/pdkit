@@ -52,7 +52,7 @@ jobs:
             native-expect: "none"
             run-ruff: false
           - label: macOS arm64 · Py3.12 · Pandas 3.x · all
-            os: macos-latest
+            os: macos-15
             python-version: "3.12"
             install-target: ".[all,dev]"
             pandas-spec: "pandas>=3.0,<4.0"
