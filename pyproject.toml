@@ -79,3 +79,13 @@ exclude = ["tests*", "docs*"]
 
 [tool.setuptools.dynamic]
 version = {attr = "pdkit._version.__version__"}
+
+[tool.pytest.ini_options]
+addopts = "--strict-markers"
+markers = [
+    "unit: Fast isolated unit tests.",
+    "parity_pr: Tier 1 blocking numerical parity gate on public Track A fixtures.",
+    "parity_full: Tier 1 full real-session checkpoint parity on private Track B corpus (PDKIT_DATA_DIR).",
+    "parity_statistical: Tier 2 stratified per-cohort statistical agreement gate (ICC(A,1), Bland-Altman, backend swaps, UPDRS budgets).",
+    "benchmark: Tier 3 non-blocking agreement and clinical stability benchmarks for new algorithmic modalities.",
+]
