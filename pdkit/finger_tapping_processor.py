@@ -57,12 +57,12 @@ class FingerTappingProcessor:
             :rtype frequency: float
 
         """
-        freq = sum(data_frame.action_type == 1) / data_frame.td[-1]
+        freq = sum(data_frame.action_type == 1) / data_frame.td.iloc[-1]
         if crop == 'no':
-            duration = math.ceil(data_frame.td[-1])
+            duration = math.ceil(data_frame.td.iloc[-1])
         else:
             freq = freq - 1
-            duration = math.ceil(data_frame.td[-2])
+            duration = math.ceil(data_frame.td.iloc[-2])
 
         return freq, duration
 
@@ -78,19 +78,19 @@ class FingerTappingProcessor:
         """
         f = []
         if crop == 'no':
-            for i in range(0, (data_frame.td[-1].astype('int') - self.window)):
+            for i in range(0, (int(data_frame.td.iloc[-1]) - self.window)):
                 f.append(sum(data_frame.action_type[(data_frame.td >= i) & (data_frame.td < (i + self.window))] == 1) /
                          float(self.window))
         else:
-            for i in range(0, (data_frame.td[-2].astype('int') - self.window)):
+            for i in range(0, (int(data_frame.td.iloc[-2]) - self.window)):
                 f.append(sum(data_frame.action_type[(data_frame.td >= i) & (data_frame.td < (i + self.window))] == 1) /
                          float(self.window))
 
         diff_mov_freq = (np.array(f[1:-1]) - np.array(f[0:-2])) / np.array(f[0:-2])
         if crop == 'no':
-            duration = math.ceil(data_frame.td[-1])
+            duration = math.ceil(data_frame.td.iloc[-1])
         else:
-            duration = math.ceil(data_frame.td[-2])
+            duration = math.ceil(data_frame.td.iloc[-2])
 
         return diff_mov_freq, duration
 
@@ -107,11 +107,11 @@ class FingerTappingProcessor:
         if crop == 'no':
             tap_timestamps = data_frame.td[data_frame.action_type==1]
             cont_freq = 1.0/(np.array(tap_timestamps[1:-1])-np.array(tap_timestamps[0:-2]))
-            duration = math.ceil(data_frame.td[-1])
+            duration = math.ceil(data_frame.td.iloc[-1])
         else:
             tap_timestamps = data_frame.td[data_frame.action_type==1]
             cont_freq = 1.0/(np.array(tap_timestamps[1:-2])-np.array(tap_timestamps[0:-3]))
-            duration = math.ceil(data_frame.td[-2])
+            duration = math.ceil(data_frame.td.iloc[-2])
 
         return cont_freq, duration
 
@@ -126,13 +126,13 @@ class FingerTappingProcessor:
 
         """
         if crop == 'no':
-            diff = data_frame.td[1:-1].values-data_frame.td[0:-2].values
+            diff = data_frame.td.iloc[1:-1].to_numpy() - data_frame.td.iloc[0:-2].to_numpy()
             mmt = np.mean(diff[np.arange(1,len(diff),2)]) * 1000.0
-            duration = math.ceil(data_frame.td[-1])
+            duration = math.ceil(data_frame.td.iloc[-1])
         else:
-            diff = data_frame.td[1:-2].values-data_frame.td[0:-3].values
+            diff = data_frame.td.iloc[1:-2].to_numpy() - data_frame.td.iloc[0:-3].to_numpy()
             mmt = np.mean(diff[np.arange(1,len(diff),2)]) * 1000.0
-            duration = math.ceil(data_frame.td[-2])
+            duration = math.ceil(data_frame.td.iloc[-2])
 
         return mmt, duration
 
@@ -167,9 +167,9 @@ class FingerTappingProcessor:
         inc_s = np.var(diff[np.arange(1, len(diff), 2)], dtype=np.float64) * 1000.0
 
         if crop == 'no':
-            duration = math.ceil(data_frame.td[-1])
+            duration = math.ceil(data_frame.td.iloc[-1])
         else:
-            duration = math.ceil(data_frame.td[-2])
+            duration = math.ceil(data_frame.td.iloc[-2])
 
         return inc_s, duration
 
@@ -185,15 +185,15 @@ class FingerTappingProcessor:
         """
         df_down = data_frame[data_frame.action_type==0]
         if crop == 'no':
-            dist = np.sqrt((df_down.x[1:-1].values-df_down.x[0:-2].values)**2+
-                           (df_down.y[1:-1].values-df_down.y[0:-2].values)**2)
+            dist = np.sqrt((df_down.x.iloc[1:-1].to_numpy() - df_down.x.iloc[0:-2].to_numpy())**2+
+                           (df_down.y.iloc[1:-1].to_numpy() - df_down.y.iloc[0:-2].to_numpy())**2)
             matd = np.mean(dist[np.arange(1,len(dist),2)])
-            duration = math.ceil(df_down.td[-1])
+            duration = math.ceil(df_down.td.iloc[-1])
         else:
-            dist = np.sqrt((df_down.x[1:-2].values-df_down.x[0:-3].values)**2+
-                           (df_down.y[1:-2].values-df_down.y[0:-3].values)**2)
+            dist = np.sqrt((df_down.x.iloc[1:-2].to_numpy() - df_down.x.iloc[0:-3].to_numpy())**2+
+                           (df_down.y.iloc[1:-2].to_numpy() - df_down.y.iloc[0:-3].to_numpy())**2)
             matd = np.mean(dist[np.arange(1,len(dist),2)])
-            duration = math.ceil(df_down.td[-2])
+            duration = math.ceil(df_down.td.iloc[-2])
 
         return matd, duration
 
@@ -215,7 +215,7 @@ class FingerTappingProcessor:
         ks = sum(data_frame.action_type == 1)
         if crop != 'no':
             ks = ks - 1
-        duration = math.ceil(data_frame.td[-1])
+        duration = math.ceil(data_frame.td.iloc[-1])
         return ks, duration
 
     def akinesia_times(self, data_frame, crop='no'):
@@ -248,9 +248,9 @@ class FingerTappingProcessor:
                              - raise_timestamps.values)
 
         if crop != 'no':
-            duration = math.ceil(data_frame.td[-2])
+            duration = math.ceil(data_frame.td.iloc[-2])
         else:
-            duration = math.ceil(data_frame.td[-1])
+            duration = math.ceil(data_frame.td.iloc[-1])
 
         return np.abs(at), duration
 
@@ -267,12 +267,12 @@ class FingerTappingProcessor:
         if crop == 'no':
             tap_data = data_frame[data_frame.action_type == 0]
             ds = np.mean(np.sqrt((tap_data.x - tap_data.x_target) ** 2 + (tap_data.y - tap_data.y_target) ** 2))
-            duration = math.ceil(data_frame.td[-1])
+            duration = math.ceil(data_frame.td.iloc[-1])
         else:
             cropped_df = data_frame.iloc[:-1,:]
             tap_data = cropped_df[cropped_df.action_type == 0]
             ds = np.mean(np.sqrt((tap_data.x - tap_data.x_target) ** 2 + (tap_data.y - tap_data.y_target) ** 2))
-            duration = math.ceil(cropped_df.td[-1])
+            duration = math.ceil(cropped_df.td.iloc[-1])
 
         return ds, duration
 

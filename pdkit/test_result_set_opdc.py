@@ -349,7 +349,11 @@ class TestResultSetOPDC:
                     # if features.loc[features['id'] == self.__get_session_id(files_list[0])].empty:
                     if features.loc[features['id'] == self.__get_session_id(d)].empty:
 
-                        features = features.append(features_tremor_finger_tapping_voice_and_reaction, ignore_index=True, sort=False)
+                        features = pd.concat(
+                            [features, features_tremor_finger_tapping_voice_and_reaction],
+                            ignore_index=True,
+                            sort=False,
+                        )
                 except Exception as e:
                     logging.error('Failed to extract featurees for tests in directory: ' + d + ' with error: ' + str(e) )
 

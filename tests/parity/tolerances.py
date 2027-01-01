@@ -146,6 +146,6 @@ def canonical_dtype_family(dtype: Any) -> str:
         return "datetime64"
     if s.startswith("timedelta64"):
         return "timedelta64"
-    if s in ("string", "str", "string[python]", "string[pyarrow]"):
-        return "string"
+    if s in ("object", "string", "str", "string[python]", "string[pyarrow]"):
+        return "text"
     return s

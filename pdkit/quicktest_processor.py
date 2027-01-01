@@ -102,7 +102,7 @@ class QuickTest:
         """
         # get all the observations
         self.observations = {k: 0 for k in self.observations}
-        sorted_indices = np.argsort(self.feature_importances)[::-1]
+        sorted_indices = np.argsort(self.feature_importances, kind="stable")[::-1]
 
         # iterate over feature importance with the features indices
         for i, (imp, ind) in enumerate(zip(self.feature_importances, sorted_indices)):

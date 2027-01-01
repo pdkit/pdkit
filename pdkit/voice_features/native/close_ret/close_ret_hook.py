@@ -31,26 +31,16 @@ def _resolve_libclose_ret_path():
     candidates = []
 
     # 1. packaged location using importlib.resources (works in installed packages)
-    try:
-        import voice_features  # noqa
-        with resources.as_file(resources.files("voice_features") / "_bin" / libname) as p:
-            candidates.append(str(p))
-    except Exception:
-        pass
+    for pkg_name in ("pdkit.voice_features", "voice_features"):
+        try:
+            with resources.as_file(resources.files(pkg_name) / "_bin" / libname) as p:
+                candidates.append(str(p))
+        except Exception:
+            pass
 
-    # 2. Check relative to voice_features package location (works in editable installs)
-    try:
-        import voice_features
-        import sys
-        # Get all possible voice_features module locations
-        if 'voice_features' in sys.modules and hasattr(sys.modules['voice_features'], '__path__'):
-            for path in sys.modules['voice_features'].__path__:
-                candidates.append(os.path.join(path, '_bin', libname))
-    except Exception:
-        pass
-
-    # 3. dev fallback: same directory as this hook (useful in local builds)
+    # 2. editable/dev fallback relative to pdkit/voice_features/
     here = os.path.dirname(__file__)
+    candidates.append(os.path.join(os.path.dirname(os.path.dirname(here)), "_bin", libname))
     candidates.append(os.path.join(here, libname))
 
     # Try each candidate
@@ -122,7 +112,10 @@ def _load_native_close_ret(lib_path: str):
 try:
     _lib_path = _resolve_libclose_ret_path()
     fast_close_ret = _load_native_close_ret(_lib_path)
+    _USING_NATIVE = True
 except Exception as e:
+    _USING_NATIVE = False
+
     # Define a pure Python fallback if needed, or just return None
     def fast_close_ret(x, m=4, tau=50, eta=0.2):
         """Fallback - returns None to signal Python implementation should be used."""
