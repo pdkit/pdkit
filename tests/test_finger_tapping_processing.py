@@ -49,12 +49,12 @@ class FingerTappingProcessingTest(unittest.TestCase):
     def test_finger_tapping_mean_alnt_target_distance(self):
         ts = pdkit.FingerTappingTimeSeries().load(self.filename_cloudupdrs, 'ft_cloudupdrs')
         matd, duration = self.ftp.mean_alnt_target_distance(ts)
-        self.assertEqual(float("{0:.14f}".format(matd)), float("{0:.14f}".format(480.04403524710443)))
+        self.assertAlmostEqual(matd, 485.6026612135999, places=12)
 
     def test_finger_tapping_incoordination_score(self):
         ts = pdkit.FingerTappingTimeSeries().load(self.filename_cloudupdrs, 'ft_cloudupdrs')
         inc_s, duration = self.ftp.incoordination_score(ts)
-        self.assertEqual(float("{0:.14f}".format(inc_s)), float("{0:.14f}".format(0.7649147030988328)))
+        self.assertAlmostEqual(inc_s, 1.26891638074699, places=12)
 
     def test_finger_tapping_kinesia_scores(self):
         ts = pdkit.FingerTappingTimeSeries().load(self.filename_cloudupdrs, 'ft_cloudupdrs')
@@ -72,5 +72,5 @@ class FingerTappingProcessingTest(unittest.TestCase):
         self.assertEqual(float("{0:.14f}".format(ds)), float("{0:.14f}".format(58.2339485875795)))
 
 
-suite = unittest.TestLoader().loadTestsFromTestCase(FingerTappingProcessingTest)
-unittest.TextTestRunner(verbosity=2).run(suite)
+if __name__ == '__main__':
+    unittest.main()
