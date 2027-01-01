@@ -41,6 +41,13 @@ _LAZY_EXPORTS: dict[str, tuple[str, str, str | None]] = {
     "load_sensor_parquet": (".sensors", "load_sensor_parquet", None),
     "pair_sensor_streams": (".sensors", "pair_sensor_streams", None),
     "load_opdc_imu": (".sensors", "load_opdc_imu", None),
+    # Orientation & frame standardization (3D gravity, 6D AHRS, 9D auto-gated MARG)
+    "OrientationMode": (".orientation", "OrientationMode", None),
+    "OrientationResult": (".orientation", "OrientationResult", None),
+    "standardize_orientation": (".orientation", "standardize_orientation", None),
+    "detect_magnetic_disturbance": (".orientation", "detect_magnetic_disturbance", None),
+    "estimate_ahrs_6d": (".orientation", "estimate_ahrs_6d", None),
+    "estimate_ahrs_9d": (".orientation", "estimate_ahrs_9d", None),
     # Optional [voice] exports
     "VoiceProcessor": (".voice_processor", "VoiceProcessor", "voice"),
     "ComprehensiveVoiceProcessor": (".voice_processor", "ComprehensiveVoiceProcessor", "voice"),
