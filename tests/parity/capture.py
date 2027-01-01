@@ -541,3 +541,636 @@ def compute_all_parity_artifacts() -> tuple[dict[str, Any], dict[str, np.ndarray
         all_meta[name] = m
         all_arrays.update(a)
     return all_meta, all_arrays
+
+
+def _safe_float_dict(d: dict[str, Any] | None) -> tuple[list[str], np.ndarray]:
+    if not d:
+        return [], np.array([], dtype=np.float64)
+    names = sorted(d.keys())
+    vals = np.array(
+        [float(d[k]) if d[k] is not None else float("nan") for k in names],
+        dtype=np.float64,
+    )
+    return names, vals
+
+
+def compute_reaction_parity() -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+    """Capture ReactionTimeSeries ingestion and ReactionProcessor outputs on Track A."""
+    meta: dict[str, Any] = {}
+    arrays: dict[str, np.ndarray] = {}
+    rp = pdkit.ReactionProcessor()
+
+    cases = [
+        ("opdc_react", FIXTURES_DIR / "opdc_react.csv"),
+        ("hopkinspd_2014_react", FIXTURES_DIR / "hopkinspd_2014_react.csv"),
+        ("hopkinspd_2018_react", FIXTURES_DIR / "hopkinspd_2018_react.csv"),
+        ("synthetic_reaction_clean", FIXTURES_DIR / "synthetic_reaction_clean.csv"),
+    ]
+
+    for key, fpath in cases:
+        rts = pdkit.ReactionTimeSeries().load(str(fpath), "opdc_react")
+        df_meta, df_arrs = _dataframe_snapshot(f"reaction__{key}__stage1_ingestion", rts)
+        arrays.update(df_arrs)
+
+        # Probe reaction_times directly to distinguish numeric results vs v1.5.0 exceptions
+        entry: dict[str, Any] = {"stage_1_ingestion": df_meta}
+        try:
+            press_t, raise_t, total_t = rp.reaction_times(rts)
+            feats = rp.extract_features(rts)
+            fnames, fvals = _safe_float_dict(feats)
+            entry["stage_4_features"] = {
+                "status": "ok",
+                "press_t": float(press_t),
+                "raise_t": float(raise_t),
+                "total_t": float(total_t),
+                "feature_names": fnames,
+            }
+            arrays[f"reaction__{key}__stage4_features"] = fvals
+        except Exception as exc:
+            entry["stage_4_features"] = {
+                "status": "error",
+                "error_type": type(exc).__name__,
+                "extract_features_returned": rp.extract_features(rts),
+            }
+            arrays[f"reaction__{key}__stage4_features"] = np.array([], dtype=np.float64)
+        meta[key] = entry
+
+    return meta, arrays
+
+
+def compute_track_a_checkpoints(
+    *,
+    include_voice: bool = True,
+    sections: set[str] | None = None,
+) -> tuple[dict[str, Any], dict[str, np.ndarray], dict[str, pd.DataFrame]]:
+    """Capture structured 5-stage checkpoints across all public Track A fixtures."""
+    from tests.parity.fixtures import generate_raw_fixtures
+
+    if not (FIXTURES_DIR / "synthetic_reaction_clean.csv").exists():
+        generate_raw_fixtures(FIXTURES_DIR)
+
+    section_map: dict[str, Any] = {
+        "loaders": compute_loaders_and_edge_cases,
+        "tremor": compute_tremor_parity,
+        "finger_tapping": compute_finger_tapping_parity,
+        "gait": compute_legacy_gait_parity,
+        "reaction": compute_reaction_parity,
+        "result_set_updrs": compute_result_set_and_updrs_parity,
+    }
+    if include_voice:
+        section_map["voice"] = compute_voice_and_dual_imf_parity
+
+    selected = set(section_map.keys()) if sections is None else (set(sections) & set(section_map.keys()))
+
+    all_meta: dict[str, Any] = {}
+    all_arrays: dict[str, np.ndarray] = {}
+    tables: dict[str, pd.DataFrame] = {}
+
+    for name in sorted(selected):
+        m, a = section_map[name]()
+        all_meta[name] = m
+        all_arrays.update(a)
+
+    # Also capture explicit refusal-sentinel handling & paired 6D OPDC synthetic gait
+    if sections is None or "loaders" in selected:
+        from tests.parity.staging import is_cloudupdrs_refusal_file
+
+        refusal_path = FIXTURES_DIR / "edge_cloudupdrs_refusal.csv"
+        all_meta.setdefault("track_a_edge_mirrors", {})["cloudupdrs_refusal_detected"] = bool(
+            is_cloudupdrs_refusal_file(refusal_path)
+        )
+        acc6 = load_data(str(FIXTURES_DIR / "opdc_gait_accel.csv"), format_file="opdc")
+        gyr6 = load_data(str(FIXTURES_DIR / "opdc_gait_gyro.csv"), format_file="opdc")
+        m_acc, a_acc = _dataframe_snapshot("loader__opdc_gait_accel", acc6)
+        m_gyr, a_gyr = _dataframe_snapshot("loader__opdc_gait_gyro", gyr6)
+        all_meta["track_a_edge_mirrors"]["opdc_gait_accel"] = m_acc
+        all_meta["track_a_edge_mirrors"]["opdc_gait_gyro"] = m_gyr
+        all_arrays.update(a_acc)
+        all_arrays.update(a_gyr)
+
+    if "result_set_updrs" in selected:
+        # Build lossless tabular summary from TestResultSet output
+        orig_cwd = os.getcwd()
+        try:
+            os.chdir(str(REPO_ROOT))
+            trs = pdkit.TestResultSet("./tests/data")
+            trs.process()
+            df = trs.features
+        finally:
+            os.chdir(orig_cwd)
+        tables["track_a_trs"] = df.sort_values(by=["id"]).reset_index(drop=True)[sorted(df.columns)]
+
+    return all_meta, all_arrays, tables
+
+
+def _capture_dual_voice_raw(
+    raw_path: Path,
+    key_prefix: str,
+    *,
+    max_seconds: float = 2.0,
+) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+    """Capture dual C/GSL & pure-Python IMF + RPDE checkpoints on a staged .raw voice file."""
+    import wave
+
+    from pdkit.voice_features.imf_measure import compute_imf_measure
+    from pdkit.voice_features.native.close_ret import close_ret_hook
+    from pdkit.voice_features.native.libeemd import eemd_hook
+    from pdkit.voice_features.rpde import compute_rpde
+
+    raw_bytes = raw_path.read_bytes()
+    samples = np.frombuffer(raw_bytes, dtype="<i2").astype(np.float64)
+    sr = 44100
+    n_samples = int(min(len(samples), sr * max_seconds))
+    # Select the highest-energy contiguous window of length n_samples (deterministic voiced slice)
+    if len(samples) > n_samples:
+        step = sr // 4
+        best_start = 0
+        best_energy = -1.0
+        for start in range(0, len(samples) - n_samples + 1, step):
+            e = float(np.dot(samples[start : start + n_samples], samples[start : start + n_samples]))
+            if e > best_energy:
+                best_energy = e
+                best_start = start
+        seg = samples[best_start : best_start + n_samples]
+    else:
+        best_start = 0
+        seg = samples
+
+    # Normalize exactly like voice_analysis_toolbox (float64)
+    sig = seg - np.mean(seg)
+    peak = float(np.max(np.abs(sig)))
+    if peak > 0:
+        sig = sig / (peak + 1e-6)
+    imf_slice = np.ascontiguousarray(sig[: min(4000, len(sig))], dtype=np.float64)
+    rpde_slice = np.ascontiguousarray(sig[: min(2000, len(sig))], dtype=np.float64)
+
+    # Also write a short staged WAV inside raw_path's staged parent for ComprehensiveVoiceProcessor
+    wav_path = raw_path.with_suffix(".staged_slice.wav")
+    with wave.open(str(wav_path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(np.clip(seg, -32768, 32767).astype("<i2").tobytes())
+
+    meta: dict[str, Any] = {
+        "raw_total_samples": int(len(samples)),
+        "slice_start_sample": int(best_start),
+        "slice_samples": int(len(seg)),
+        "sample_rate": sr,
+    }
+    arrays: dict[str, np.ndarray] = {}
+
+    # ComprehensiveVoiceProcessor on staged voiced slice
+    from pdkit import ComprehensiveVoiceProcessor
+
+    vp = ComprehensiveVoiceProcessor(str(wav_path))
+    measures, names, f0 = vp.extract_voice_analysis_features()
+    m_arr = np.asarray(measures, dtype=np.float64)
+    f0_arr = np.asarray(f0, dtype=np.float64)
+    meta["comprehensive"] = {
+        "feature_names": list(names),
+        "n_features": int(len(names)),
+        "f0_length": int(len(f0_arr)),
+    }
+    arrays[f"{key_prefix}__measures"] = m_arr
+    arrays[f"{key_prefix}__measures__isnan"] = np.isnan(m_arr)
+    arrays[f"{key_prefix}__f0"] = f0_arr
+    arrays[f"{key_prefix}__f0__isnan"] = np.isnan(f0_arr)
+
+    # Dual IMF (C/GSL + PyEMD)
+    libeemd_bin = _native_bin_path("eemd")
+    meta["dual_imf"] = {"native_available": False, "pyemd_available": False}
+    if libeemd_bin.exists():
+        import pdkit.voice_features.imf_measure as imf_mod
+
+        native_eemd = eemd_hook._load_native_fast_eemd(str(libeemd_bin))
+        orig_fn = imf_mod.fast_eemd
+        try:
+            imf_mod.fast_eemd = native_eemd
+            imf_meas_c = compute_imf_measure(imf_slice)
+        finally:
+            imf_mod.fast_eemd = orig_fn
+        meta["dual_imf"]["native_available"] = True
+        arrays[f"{key_prefix}__imf_c_gsl"] = np.asarray(imf_meas_c, dtype=np.float64)
+
+    if eemd_hook._PyEMD is not None:
+        import pdkit.voice_features.imf_measure as imf_mod
+
+        def _pyemd_fn(signal, **kwargs):
+            return eemd_hook._PyEMD().emd(np.asarray(signal, dtype=np.float64))
+
+        orig_fn = imf_mod.fast_eemd
+        try:
+            imf_mod.fast_eemd = _pyemd_fn
+            imf_meas_py = compute_imf_measure(imf_slice)
+        finally:
+            imf_mod.fast_eemd = orig_fn
+        meta["dual_imf"]["pyemd_available"] = True
+        arrays[f"{key_prefix}__imf_emd_signal"] = np.asarray(imf_meas_py, dtype=np.float64)
+
+    # Dual RPDE
+    meta["dual_rpde"] = {"native_available": False}
+    libclose_ret_bin = _native_bin_path("close_ret")
+    if libclose_ret_bin.exists():
+        import pdkit.voice_features.rpde as rpde_mod
+
+        native_cr = close_ret_hook._load_native_close_ret(str(libclose_ret_bin))
+        orig_cr = rpde_mod.fast_close_ret
+        try:
+            rpde_mod.fast_close_ret = native_cr
+            meta["dual_rpde"]["c_value"] = float(
+                compute_rpde(rpde_slice, standardize=False, step=1)
+            )
+            meta["dual_rpde"]["native_available"] = True
+        finally:
+            rpde_mod.fast_close_ret = orig_cr
+    meta["dual_rpde"]["python_value"] = float(
+        compute_rpde(rpde_slice, standardize=True, step=2)
+    )
+    return meta, arrays
+
+
+def _capture_tremor_file(
+    fpath: Path,
+    fmt: str,
+    key_prefix: str,
+) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+    tp = pdkit.TremorProcessor()
+    ts = pdkit.TremorTimeSeries().load(str(fpath), fmt)
+    if ts is None or ts.empty:
+        return {"status": "load_empty"}, {}
+    ing_meta, _ = _dataframe_snapshot(f"{key_prefix}__stage1", ts)
+    resampled = tp.resample_signal(ts.copy())
+    filtered = tp.filter_signal(resampled.copy())
+    amp_fft, freq_fft = tp.amplitude(ts.copy(), "fft")
+    amp_welch, freq_welch = tp.amplitude(ts.copy(), "welch")
+    feats = tp.extract_features(ts.copy())
+    fnames, fvals = _safe_float_dict(feats)
+
+    meta = {
+        "status": "ok",
+        "stage_1_ingestion": {
+            "shape": ing_meta["shape"],
+            "duration_ns": ing_meta.get("duration_ns", 0),
+            "dtypes": ing_meta["dtypes"],
+        },
+        "stage_2_preprocessing": {
+            "sampling_frequency": float(tp.sampling_frequency),
+            "filtered_len": int(len(filtered)),
+        },
+        "stage_3_dsp": {
+            "amp_fft": float(amp_fft),
+            "freq_fft": float(freq_fft),
+            "amp_welch": float(amp_welch),
+            "freq_welch": float(freq_welch),
+        },
+        "stage_4_features": {"feature_names": fnames},
+    }
+    arrays = {
+        f"{key_prefix}__stage2_filtered": filtered["filtered_signal"].to_numpy(dtype=np.float64),
+        f"{key_prefix}__stage4_features": fvals,
+        f"{key_prefix}__stage4_features__isnan": np.isnan(fvals),
+    }
+    return meta, arrays
+
+
+def _capture_ft_file(
+    fpath: Path,
+    fmt: str,
+    key_prefix: str,
+) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+    ftp = pdkit.FingerTappingProcessor()
+    ts = pdkit.FingerTappingTimeSeries().load(str(fpath), fmt)
+    if ts is None or ts.empty:
+        return {"status": "load_empty"}, {}
+    ing_meta, _ = _dataframe_snapshot(f"{key_prefix}__stage1", ts)
+    ks, dur = ftp.kinesia_scores(ts)
+    freq, _ = ftp.frequency(ts)
+    feats = ftp.extract_features(ts)
+    fnames, fvals = _safe_float_dict(feats)
+    meta = {
+        "status": "ok",
+        "stage_1_ingestion": {
+            "shape": ing_meta["shape"],
+            "duration_ns": ing_meta.get("duration_ns", 0),
+        },
+        "stage_3_dsp": {
+            "kinesia_scores": int(ks),
+            "duration": int(dur),
+            "frequency": float(freq),
+        },
+        "stage_4_features": {"feature_names": fnames},
+    }
+    arrays = {
+        f"{key_prefix}__stage4_features": fvals,
+        f"{key_prefix}__stage4_features__isnan": np.isnan(fvals),
+    }
+    return meta, arrays
+
+
+def _opt_float(val: Any) -> float | None:
+    if val is None:
+        return None
+    f = float(val)
+    return None if np.isnan(f) else f
+
+
+def _capture_gait_file(
+    fpath: Path,
+    fmt: str,
+    key_prefix: str,
+) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+    df = GaitTimeSeries().load_data(str(fpath), fmt)
+    if df is None or df.empty:
+        return {"status": "load_empty"}, {}
+    ing_meta, _ = _dataframe_snapshot(f"{key_prefix}__stage1", df)
+    dur_s = max(1.0, ing_meta.get("duration_ns", 0) / 1e9)
+    gp = GaitProcessor(duration=dur_s, distance=10.0)
+    resampled = gp.resample_signal(df.copy())
+    speed = gp.speed_of_gait(df.mag_sum_acc, wavelet_level=6)
+    freq_peaks = gp.frequency_of_peaks(df.x)
+
+    heel_strikes_error: str | None = None
+    try:
+        _strikes, strike_indices = gp.heel_strikes(df.x)
+        strike_arr = np.asarray(strike_indices, dtype=np.int64)
+    except Exception as exc:
+        heel_strikes_error = type(exc).__name__
+        strike_arr = np.array([], dtype=np.int64)
+
+    gait_error: str | None = None
+    try:
+        the_gait = gp.gait(df.mag_sum_acc)
+        stage4 = {
+            "cadence": _opt_float(the_gait[1]),
+            "velocity": _opt_float(the_gait[2]),
+            "avg_step_length": _opt_float(the_gait[3]),
+            "avg_stride_length": _opt_float(the_gait[4]),
+            "avg_step_duration": _opt_float(the_gait[6]),
+            "step_regularity": _opt_float(the_gait[13]),
+            "stride_regularity": _opt_float(the_gait[14]),
+            "symmetry": _opt_float(the_gait[15]),
+        }
+        num_steps = int(the_gait[0]) if the_gait[0] is not None else 0
+    except Exception as exc:
+        gait_error = type(exc).__name__
+        stage4 = {"error_type": gait_error}
+        num_steps = 0
+
+    meta = {
+        "status": "ok",
+        "stage_1_ingestion": {
+            "shape": ing_meta["shape"],
+            "duration_ns": ing_meta.get("duration_ns", 0),
+            "sampling_rate": float(df.sampling_rate),
+        },
+        "stage_3_dsp": {
+            "speed_of_gait": _opt_float(speed),
+            "frequency_of_peaks": _opt_float(freq_peaks),
+            "number_of_steps": num_steps,
+            "n_strike_indices": int(len(strike_arr)),
+            "heel_strikes_error": heel_strikes_error,
+            "gait_error": gait_error,
+        },
+        "stage_4_features": stage4,
+    }
+    arrays = {
+        f"{key_prefix}__stage2_resampled_msa": resampled["mag_sum_acc"].to_numpy(dtype=np.float64),
+        f"{key_prefix}__stage3_strike_indices": strike_arr,
+    }
+    return meta, arrays
+
+
+def _capture_reaction_file(
+    fpath: Path,
+    key_prefix: str,
+) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+    rp = pdkit.ReactionProcessor()
+    rts = pdkit.ReactionTimeSeries().load(str(fpath), "opdc_react")
+    if rts is None or rts.empty:
+        return {"status": "load_empty"}, {}
+    ing_meta, _ = _dataframe_snapshot(f"{key_prefix}__stage1", rts)
+    entry: dict[str, Any] = {
+        "stage_1_ingestion": {
+            "shape": ing_meta["shape"],
+            "duration_ns": ing_meta.get("duration_ns", 0),
+        }
+    }
+    try:
+        press_t, raise_t, total_t = rp.reaction_times(rts)
+        feats = rp.extract_features(rts)
+        fnames, fvals = _safe_float_dict(feats)
+        entry["status"] = "ok"
+        entry["stage_4_features"] = {
+            "press_t": float(press_t),
+            "raise_t": float(raise_t),
+            "total_t": float(total_t),
+            "feature_names": fnames,
+        }
+        return entry, {f"{key_prefix}__stage4_features": fvals}
+    except Exception as exc:
+        entry["status"] = "error"
+        entry["error_type"] = type(exc).__name__
+        return entry, {f"{key_prefix}__stage4_features": np.array([], dtype=np.float64)}
+
+
+def compute_track_b_real_sessions(
+    data_root: Path,
+    *,
+    include_voice: bool = True,
+    cohorts: set[str] | None = None,
+) -> tuple[dict[str, Any], dict[str, np.ndarray], dict[str, pd.DataFrame]]:
+    """Capture PII-free 5-stage checkpoints across real cloudUPDRS, OPDC & HopkinsPD sessions.
+
+    Always stages ``data_root`` via :func:`staged_corpus` so the source tree is
+    verified byte-for-byte unchanged before and after capture.
+    """
+    from tests.parity.staging import discover_cohort_sessions, staged_corpus
+
+    meta: dict[str, Any] = {"cohorts": {}}
+    arrays: dict[str, np.ndarray] = {}
+    tables: dict[str, pd.DataFrame] = {}
+
+    target_cohorts = {"cloudUPDRS", "OPDC", "HopkinsPD"} if cohorts is None else set(cohorts)
+
+    with staged_corpus(data_root, verify_integrity=True) as staged:
+        discovered = discover_cohort_sessions(staged.staged_dir)
+
+        for cohort in ("cloudUPDRS", "OPDC", "HopkinsPD"):
+            if cohort not in target_cohorts:
+                continue
+            sessions = discovered.get(cohort, [])
+            cohort_meta: dict[str, Any] = {
+                "n_sessions": len(sessions),
+                "sessions": {},
+            }
+            summary_rows: list[dict[str, Any]] = []
+
+            for sess in sessions:
+                sid = sess.anon_id
+                s_meta: dict[str, Any] = {
+                    "anomalies": list(sess.anomalies),
+                    "modality_counts": {k: len(v) for k, v in sorted(sess.files_by_modality.items())},
+                    "checkpoints": {},
+                }
+                row: dict[str, Any] = {"anon_id": sid, "cohort": cohort}
+
+                if cohort == "cloudUPDRS":
+                    if sess.files_by_modality["tremor"]:
+                        tm, ta = _capture_tremor_file(
+                            sess.files_by_modality["tremor"][0], "cloudupdrs", f"{sid}__tremor_0"
+                        )
+                        s_meta["checkpoints"]["tremor_0"] = tm
+                        arrays.update(ta)
+                        if tm.get("status") == "ok":
+                            row["tremor_freq_fft"] = tm["stage_3_dsp"]["freq_fft"]
+                            row["tremor_amp_fft"] = tm["stage_3_dsp"]["amp_fft"]
+                    if sess.files_by_modality["finger_tapping"]:
+                        fm, fa = _capture_ft_file(
+                            sess.files_by_modality["finger_tapping"][0],
+                            "ft_cloudupdrs",
+                            f"{sid}__ft_0",
+                        )
+                        s_meta["checkpoints"]["ft_0"] = fm
+                        arrays.update(fa)
+                        if fm.get("status") == "ok":
+                            row["ft_kinesia_scores"] = fm["stage_3_dsp"]["kinesia_scores"]
+                            row["ft_frequency"] = fm["stage_3_dsp"]["frequency"]
+                    if sess.files_by_modality["gait_accel"]:
+                        gm, ga = _capture_gait_file(
+                            sess.files_by_modality["gait_accel"][0],
+                            "cloudupdrs",
+                            f"{sid}__gait_0",
+                        )
+                        s_meta["checkpoints"]["gait_0"] = gm
+                        arrays.update(ga)
+                        if gm.get("status") == "ok":
+                            row["gait_speed"] = gm["stage_3_dsp"]["speed_of_gait"]
+                            row["gait_steps"] = gm["stage_3_dsp"]["number_of_steps"]
+                            row["gait_cadence"] = gm["stage_4_features"].get("cadence")
+
+                elif cohort == "OPDC":
+                    if sess.files_by_modality["tremor_accel"]:
+                        tm, ta = _capture_tremor_file(
+                            sess.files_by_modality["tremor_accel"][0],
+                            "opdc",
+                            f"{sid}__tremor_accel_0",
+                        )
+                        s_meta["checkpoints"]["tremor_accel_0"] = tm
+                        arrays.update(ta)
+                        if tm.get("status") == "ok":
+                            row["tremor_freq_fft"] = tm["stage_3_dsp"]["freq_fft"]
+                            row["tremor_amp_fft"] = tm["stage_3_dsp"]["amp_fft"]
+                    if sess.files_by_modality["gait_accel"]:
+                        gm, ga = _capture_gait_file(
+                            sess.files_by_modality["gait_accel"][0],
+                            "opdc",
+                            f"{sid}__gait_accel_0",
+                        )
+                        s_meta["checkpoints"]["gait_accel_0"] = gm
+                        arrays.update(ga)
+                        if gm.get("status") == "ok":
+                            row["gait_speed"] = gm["stage_3_dsp"]["speed_of_gait"]
+                            row["gait_steps"] = gm["stage_3_dsp"]["number_of_steps"]
+                            row["gait_cadence"] = gm["stage_4_features"].get("cadence")
+                    if sess.files_by_modality["gait_gyro"]:
+                        gyr_df = load_data(str(sess.files_by_modality["gait_gyro"][0]), "opdc")
+                        gyr_m, gyr_a = _dataframe_snapshot(f"{sid}__gait_gyro_0__stage1", gyr_df)
+                        s_meta["checkpoints"]["gait_gyro_0"] = {
+                            "shape": gyr_m["shape"],
+                            "duration_ns": gyr_m.get("duration_ns", 0),
+                        }
+                        arrays[f"{sid}__gait_gyro_0__mag"] = gyr_a[
+                            f"{sid}__gait_gyro_0__stage1__mag_sum_acc"
+                        ]
+                    if sess.files_by_modality["finger_tapping"]:
+                        fm, fa = _capture_ft_file(
+                            sess.files_by_modality["finger_tapping"][0],
+                            "ft_opdc",
+                            f"{sid}__ft_0",
+                        )
+                        s_meta["checkpoints"]["ft_0"] = fm
+                        arrays.update(fa)
+                        if fm.get("status") == "ok":
+                            row["ft_kinesia_scores"] = fm["stage_3_dsp"]["kinesia_scores"]
+                            row["ft_frequency"] = fm["stage_3_dsp"]["frequency"]
+                    if sess.files_by_modality["reaction"]:
+                        rm, ra = _capture_reaction_file(
+                            sess.files_by_modality["reaction"][-1], f"{sid}__reaction_0"
+                        )
+                        s_meta["checkpoints"]["reaction_0"] = rm
+                        arrays.update(ra)
+                        if rm.get("status") == "ok":
+                            row["react_press_t"] = rm["stage_4_features"]["press_t"]
+                            row["react_raise_t"] = rm["stage_4_features"]["raise_t"]
+                            row["react_total_t"] = rm["stage_4_features"]["total_t"]
+                    if include_voice and sess.files_by_modality["voice"]:
+                        vm, va = _capture_dual_voice_raw(
+                            sess.files_by_modality["voice"][-1], f"{sid}__voice_0"
+                        )
+                        s_meta["checkpoints"]["voice_0"] = vm
+                        arrays.update(va)
+                        f0_arr = va.get(f"{sid}__voice_0__f0")
+                        if f0_arr is not None and f0_arr.size:
+                            valid_f0 = f0_arr[np.isfinite(f0_arr) & (f0_arr > 0)]
+                            row["voice_f0_mean"] = float(np.mean(valid_f0)) if valid_f0.size else float("nan")
+
+                elif cohort == "HopkinsPD":
+                    if sess.files_by_modality["tremor_accel"]:
+                        tm, ta = _capture_tremor_file(
+                            sess.files_by_modality["tremor_accel"][0],
+                            "opdc",
+                            f"{sid}__tremor_accel_0",
+                        )
+                        s_meta["checkpoints"]["tremor_accel_0"] = tm
+                        arrays.update(ta)
+                        if tm.get("status") == "ok":
+                            row["tremor_freq_fft"] = tm["stage_3_dsp"]["freq_fft"]
+                    if sess.files_by_modality["gait_accel"]:
+                        gm, ga = _capture_gait_file(
+                            sess.files_by_modality["gait_accel"][0],
+                            "opdc",
+                            f"{sid}__gait_accel_0",
+                        )
+                        s_meta["checkpoints"]["gait_accel_0"] = gm
+                        arrays.update(ga)
+                        if gm.get("status") == "ok":
+                            row["gait_speed"] = gm["stage_3_dsp"]["speed_of_gait"]
+                            row["gait_steps"] = gm["stage_3_dsp"]["number_of_steps"]
+                    if sess.files_by_modality["finger_tapping"]:
+                        fm, fa = _capture_ft_file(
+                            sess.files_by_modality["finger_tapping"][0],
+                            "ft_opdc",
+                            f"{sid}__ft_0",
+                        )
+                        s_meta["checkpoints"]["ft_0"] = fm
+                        arrays.update(fa)
+                        if fm.get("status") == "ok":
+                            row["ft_kinesia_scores"] = fm["stage_3_dsp"]["kinesia_scores"]
+                    if sess.files_by_modality["reaction"]:
+                        rm, ra = _capture_reaction_file(
+                            sess.files_by_modality["reaction"][0], f"{sid}__reaction_0"
+                        )
+                        s_meta["checkpoints"]["reaction_0"] = rm
+                        arrays.update(ra)
+                        if rm.get("status") == "ok":
+                            row["react_press_t"] = rm["stage_4_features"]["press_t"]
+                    if include_voice and sess.files_by_modality["voice"]:
+                        vm, va = _capture_dual_voice_raw(
+                            sess.files_by_modality["voice"][0], f"{sid}__voice_0"
+                        )
+                        s_meta["checkpoints"]["voice_0"] = vm
+                        arrays.update(va)
+                        f0_arr = va.get(f"{sid}__voice_0__f0")
+                        if f0_arr is not None and f0_arr.size:
+                            valid_f0 = f0_arr[np.isfinite(f0_arr) & (f0_arr > 0)]
+                            row["voice_f0_mean"] = float(np.mean(valid_f0)) if valid_f0.size else float("nan")
+
+                cohort_meta["sessions"][sid] = s_meta
+                summary_rows.append(row)
+
+            meta["cohorts"][cohort] = cohort_meta
+            if summary_rows:
+                tables[f"{cohort.lower()}_features"] = pd.DataFrame(summary_rows)
+
+    return meta, arrays, tables

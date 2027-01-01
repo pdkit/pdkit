@@ -1,0 +1,18 @@
+{
+  "adr_refs": [],
+  "array_count": 1116,
+  "baseline_version": "v1.5.0",
+  "file_sha256": {
+    "checkpoints_arrays.npz": "67c2ef4947d70056f9e0dc944972fa27993b1308c73f9dfaabeadd3a77e22c77",
+    "checkpoints_metadata.json": "40d98ee446f9d1769f6e0b966741aae2f097679162d8a3db36f8032cd1b5b688",
+    "runtime_env.json": "08b3c5c3fc6d353bd99da5c07b1060d2cbd9b2b099b3fa1bfc4e652557c7e226",
+    "tables/track_a_trs.json": "aa8e91e919aefff9f231fa933796a0c352f39b016c418e8820a6280a961a980f"
+  },
+  "git_sha": "1c59e2a9a7c9273e94230fade7b598219c2fe21e",
+  "include_voice": true,
+  "only_sections": null,
+  "pdkit_version": "2.0.0",
+  "schema_version": "2.0",
+  "table_format": "json_lossless",
+  "track": "public"
+}

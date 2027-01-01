@@ -1,0 +1,198 @@
+{
+  "blas_config": {
+    "Build Dependencies": {
+      "blas": {
+        "detection method": "system",
+        "found": true,
+        "include directory": "unknown",
+        "lib directory": "unknown",
+        "name": "accelerate",
+        "openblas configuration": "unknown",
+        "pc file directory": "unknown",
+        "version": "unknown"
+      },
+      "lapack": {
+        "detection method": "system",
+        "found": true,
+        "include directory": "unknown",
+        "lib directory": "unknown",
+        "name": "accelerate",
+        "openblas configuration": "unknown",
+        "pc file directory": "unknown",
+        "version": "unknown"
+      }
+    },
+    "Compilers": {
+      "c": {
+        "commands": "cc",
+        "linker": "ld64",
+        "name": "clang",
+        "version": "17.0.0"
+      },
+      "c++": {
+        "commands": "c++",
+        "linker": "ld64",
+        "name": "clang",
+        "version": "17.0.0"
+      },
+      "cython": {
+        "commands": "cython",
+        "linker": "cython",
+        "name": "cython",
+        "version": "3.3.1"
+      }
+    },
+    "Machine Information": {
+      "build": {
+        "cpu": "aarch64",
+        "endian": "little",
+        "family": "aarch64",
+        "system": "darwin"
+      },
+      "host": {
+        "cpu": "aarch64",
+        "endian": "little",
+        "family": "aarch64",
+        "system": "darwin"
+      }
+    },
+    "Python Information": {
+      "path": "/private/var/folders/2s/vty41l455yv698g4xkgfv7z00000gn/T/build-env-6pf4ytr0/bin/python",
+      "version": "3.12"
+    },
+    "SIMD Extensions": {
+      "baseline": [
+        "NEON",
+        "NEON_FP16",
+        "NEON_VFPV4",
+        "ASIMD"
+      ],
+      "found": [
+        "ASIMDHP",
+        "ASIMDDP"
+      ],
+      "not found": [
+        "ASIMDFHM",
+        "SVE"
+      ]
+    }
+  },
+  "env_signature": {
+    "blas": "accelerate",
+    "machine": "arm64",
+    "system": "Darwin"
+  },
+  "native_extensions": {
+    "libclose_ret_bin_exists": false,
+    "libclose_ret_bin_name": "libclose_ret.dylib",
+    "libeemd_bin_exists": false,
+    "libeemd_bin_name": "libeemd.dylib",
+    "pyemd_available": true
+  },
+  "package_versions": {
+    "PyEMD": "1.10.16",
+    "PyWavelets": "1.8.0",
+    "librosa": "1.0.1",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "parselmouth": "0.4.7",
+    "pdkit": "2.0.0",
+    "scikit-learn": "1.10.0",
+    "scipy": "1.18.1",
+    "soundfile": "0.14.0",
+    "tsfresh": "0.22.0"
+  },
+  "pip_freeze": [
+    "absl-py==2.5.1",
+    "annotated-types==0.9.0",
+    "build==1.6.1",
+    "certifi==2026.11.20",
+    "cffi==2.1.1",
+    "charset-normalizer==3.5.3",
+    "cloudpickle==3.1.3",
+    "contourpy==1.4.0",
+    "cycler==0.12.1",
+    "decorator==5.3.2",
+    "docutils==0.23.2",
+    "EMD-signal==1.10.16",
+    "fonttools==4.69.1",
+    "formulaic==1.2.2",
+    "h5py==3.16.0",
+    "id==1.6.1",
+    "idna==3.22",
+    "iniconfig==2.3.1",
+    "interface_meta==2.0.1",
+    "jaraco.classes==3.4.0",
+    "jaraco.context==6.1.2",
+    "jaraco.functools==4.6.0",
+    "joblib==1.6.0",
+    "keras==3.16.0",
+    "keyring==25.7.0",
+    "kiwisolver==1.5.1",
+    "lazy-loader==0.6",
+    "librosa==1.0.1",
+    "llvmlite==0.50.0",
+    "markdown-it-py==4.4.0",
+    "matplotlib==3.11.2",
+    "mdurl==0.1.2",
+    "ml_dtypes==0.7.0",
+    "more-itertools==11.2.1",
+    "msgpack==1.2.4",
+    "mypy_extensions==1.2.0",
+    "namex==0.1.0",
+    "narwhals==2.31.0",
+    "nh3==0.3.8",
+    "numba==0.68.1",
+    "numpy==2.5.5",
+    "optree==0.20.0",
+    "packaging==26.4",
+    "pandas==3.1.2",
+    "pandera==0.37.1",
+    "patsy==1.0.3",
+    "-e git+https://github.com/gkroussos/pdkit.git@1c59e2a9a7c9273e94230fade7b598219c2fe21e#egg=pdkit",
+    "pillow==13.0.0",
+    "platformdirs==4.16.0",
+    "pluggy==1.7.0",
+    "pooch==1.9.0",
+    "praat-parselmouth==0.4.7",
+    "pycparser==3.13",
+    "pydantic==2.14.4",
+    "pydantic_core==2.50.5",
+    "Pygments==2.21.1",
+    "pyparsing==3.3.4",
+    "pyproject_hooks==1.3.3",
+    "pytest==9.2.0",
+    "python-dateutil==4.0.0",
+    "PyWavelets==1.10.0",
+    "readme_renderer==46.0",
+    "requests==2.34.2",
+    "requests-toolbelt==1.0.0",
+    "rfc3986==2.0.0",
+    "rich==15.0.0",
+    "ruff==0.17.8",
+    "scikit-learn==1.10.0",
+    "scipy==1.18.1",
+    "soundfile==0.14.0",
+    "soxr==1.2.0",
+    "statsmodels==0.15.0",
+    "stumpy==1.14.1",
+    "threadpoolctl==3.8.0",
+    "tqdm==4.70.2",
+    "tsfresh==0.22.0",
+    "twine==7.0.0",
+    "typeguard==4.8.0",
+    "typing-inspect==0.9.0",
+    "typing-inspection==0.4.5",
+    "typing_extensions==4.16.0",
+    "tzdata==2026.6",
+    "urllib3==2.8.1",
+    "wrapt==2.5.2"
+  ],
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "python_version": "3.12.16 (main, Oct 25 2026, 18:24:37) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "python_version_info": [
+    3,
+    12,
+    16
+  ]
+}
