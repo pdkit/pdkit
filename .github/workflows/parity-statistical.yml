@@ -1,0 +1,94 @@
+name: Tier 2 Statistical Agreement
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - "v*"
+  schedule:
+    # Nightly cross-OS & dual-backend statistical agreement sweep (03:00 UTC)
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parity-statistical-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  statistical-agreement:
+    name: Tier 2 (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.allow-failure }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Ubuntu x86_64 · Py3.12 · C/GSL + EMD-signal
+            os: ubuntu-latest
+            python-version: "3.12"
+            native-expect: "both"
+            allow-failure: false
+          - label: Windows MSVC · Py3.12 · close_ret + EMD-signal
+            os: windows-latest
+            python-version: "3.12"
+            native-expect: "close_ret"
+            allow-failure: false
+          - label: macOS arm64 · Py3.12 · Accelerate · C/GSL + EMD-signal
+            os: macos-15
+            python-version: "3.12"
+            native-expect: "both"
+            allow-failure: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+          cache-dependency-path: |
+            pyproject.toml
+            setup.py
+
+      - name: Install Linux system & GSL build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libsndfile1 \
+            cmake \
+            build-essential \
+            libgsl-dev \
+            pkg-config
+
+      - name: Install macOS system & GSL build dependencies
+        if: runner.os == 'macOS'
+        run: brew install gsl cmake libsndfile pkg-config
+
+      - name: Install PDkit [all,dev]
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[all,dev]" "pandas>=3.0,<4.0"
+
+      - name: Run Tier 1 + Tier 2 statistical agreement gate
+        shell: bash
+        run: |
+          pytest -v tests \
+            -m "parity_pr or parity_statistical" \
+            --parity-report-dir parity_reports/tier2 \
+            -W error::FutureWarning:pdkit \
+            -W error::DeprecationWarning:pdkit
+
+      - name: Upload Tier 2 statistical agreement summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tier2-statistical-agreement-${{ matrix.os }}
+          path: parity_reports/tier2/
+          retention-days: 30

@@ -1,0 +1,67 @@
+name: Tier 3 Modality Benchmark
+
+on:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  modality-benchmark:
+    name: Tier 3 Benchmark (6D/9D Gait & Mobilise-D Readiness)
+    if: >
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'benchmark')
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: |
+            pyproject.toml
+            setup.py
+
+      - name: Install Linux system & GSL build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libsndfile1 \
+            cmake \
+            build-essential \
+            libgsl-dev \
+            pkg-config
+
+      - name: Install PDkit [all,dev]
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[all,dev]" "pandas>=3.0,<4.0"
+
+      - name: Run Tier 3 informational modality benchmark
+        run: |
+          pytest -v tests \
+            -m benchmark \
+            --benchmark-out=parity_reports/tier3_modality_benchmark.md \
+            -W error::FutureWarning:pdkit \
+            -W error::DeprecationWarning:pdkit
+          if [ -f parity_reports/tier3_modality_benchmark.md ]; then
+            cat parity_reports/tier3_modality_benchmark.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Tier 3 modality benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tier3-modality-benchmark
+          path: parity_reports/tier3_modality_benchmark.md
+          if-no-files-found: ignore
+          retention-days: 30
