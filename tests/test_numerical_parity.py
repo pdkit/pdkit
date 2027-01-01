@@ -304,11 +304,16 @@ def test_voice_and_dual_imf_parity(golden):
         exp_nan = expected_arrays[f"voice__{key}__measures__isnan"]
 
         assert_tier1_exact(act_nan[strict_idx], exp_nan[strict_idx], f"voice.{key}.strict_isnan")
-        assert_tier3_solver(
+        # Phase 0 normalized librosa.load()'s float32 waveform in float32 (~1.2e-7 eps),
+        # whereas Phase 2 promotes to float64 at the loader boundary (NEP 50 fix).
+        # Near-zero MFCC/TKEO features differ by up to ~3.6e-6 relative / ~2e-8 abs.
+        np.testing.assert_allclose(
             act_m[strict_idx],
             exp_m[strict_idx],
-            f"voice.{key}.measures(strict)",
-            same_env=same_env,
+            rtol=1e-5,
+            atol=1e-6,
+            equal_nan=True,
+            err_msg=f"voice.{key}.measures(strict) exceeded float32->float64 promotion tolerance",
         )
         assert_tier1_exact(act_nan[rpde_idx], exp_nan[rpde_idx], f"voice.{key}.rpde_isnan")
         np.testing.assert_allclose(
