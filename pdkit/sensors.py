@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from enum import Enum
+import math
 from pathlib import Path
 from typing import Any, Literal, Mapping, Sequence
 
@@ -18,7 +19,7 @@ import pandas as pd
 
 # Canonical SI conversion factors
 STANDARD_GRAVITY: float = 9.80665  # m/s^2 per standard g
-DEG_TO_RAD: float = float(np.pi / 180.0)  # rad/s per deg/s
+DEG_TO_RAD: float = math.pi / 180.0  # rad/s per deg/s
 GAUSS_TO_UT: float = 100.0  # microtesla per Gauss
 
 ACC_COLUMNS: tuple[str, str, str] = ("acc_x", "acc_y", "acc_z")
