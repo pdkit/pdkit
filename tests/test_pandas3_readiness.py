@@ -112,8 +112,8 @@ def test_datetime64_us_resolution_parity_no_1000x_drift():
     gp = GaitProcessor()
     cut_ns = gp.cut_data_frame(df_ns, 10, 210)
     cut_us = gp.cut_data_frame(df_us, 10, 210)
-    dur_ns = (cut_ns.index[-1] - cut_ns.index[0]) / pd.Timedelta("1s")
-    dur_us = (cut_us.index[-1] - cut_us.index[0]) / pd.Timedelta("1s")
+    dur_ns = (cut_ns.index[-1] - cut_ns.index[0]).total_seconds()
+    dur_us = (cut_us.index[-1] - cut_us.index[0]).total_seconds()
     assert dur_us == pytest.approx(dur_ns, rel=1e-6, abs=1e-6)
 
     res_ns = gp.resample_signal(df_ns)

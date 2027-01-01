@@ -105,12 +105,52 @@ def test_missing_extra_error_messages_are_actionable(monkeypatch):
 
 
 def test_keras3_models_and_qoi_processor_import_and_build():
-    """Verify pdkit.models and pdkit.QoIProcessor work on Keras 3 when [dl] is installed."""
-    if importlib.util.find_spec("keras") is None:
-        pytest.skip("Optional [dl] dependency keras is not installed")
+    """Verify pdkit.models and pdkit.QoIProcessor use Keras 3 APIs (and build if a backend exists)."""
+    import ast
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "pdkit"
+    models_src = (root / "models.py").read_text(encoding="utf-8")
+    qoi_src = (root / "qoi_processor.py").read_text(encoding="utf-8")
+
+    # Verify zero legacy Keras 2 subpackage imports or removed kwargs remain
+    for forbidden in (
+        "keras.layers.core",
+        "keras.layers.convolutional",
+        "keras.layers.pooling",
+        "keras.layers.normalization",
+        "keras.layers.merge",
+        "keras.layers.advanced_activations",
+        "LeakyReLU(alpha=",
+    ):
+        assert forbidden not in models_src, f"Legacy Keras 2 usage in models.py: {forbidden}"
+    assert "from keras.optimizers import adam" not in qoi_src
+    assert "adam(lr=" not in qoi_src
+    assert "Adam(learning_rate=" in qoi_src
+
+    # Verify AST parses cleanly and declares expected Keras 3 imports
+    models_tree = ast.parse(models_src)
+    qoi_tree = ast.parse(qoi_src)
+    model_imports = {
+        node.module for node in ast.walk(models_tree) if isinstance(node, ast.ImportFrom)
+    }
+    assert "keras.layers" in model_imports
+    assert "keras.models" in model_imports
+    qoi_imports = {
+        node.module for node in ast.walk(qoi_tree) if isinstance(node, ast.ImportFrom)
+    }
+    assert "keras.optimizers" in qoi_imports
+
+    # Run live model construction whenever a Keras 3 backend (torch/jax/tensorflow) is installed
+    backend = next(
+        (b for b in ("torch", "jax", "tensorflow") if importlib.util.find_spec(b) is not None),
+        None,
+    )
+    if importlib.util.find_spec("keras") is None or backend is None:
+        return
 
     env = os.environ.copy()
-    env["KERAS_BACKEND"] = "numpy"
+    env["KERAS_BACKEND"] = backend
     code = """
 import keras
 from pdkit.models import DNN, RCL, VOICE

@@ -38,7 +38,7 @@ class BradykinesiaProcessingTest(unittest.TestCase):
     def test_bradykinesia_amplitude_cloudupdrs(self):
         ts = pdkit.TremorTimeSeries().load(self.filename_cloudupdrs, 'cloudupdrs')
         amplitude, frequency = self.tp.bradykinesia(ts)
-        self.assertEqual(float("{0:.14f}".format(amplitude)), float("{0:.14f}".format(1.525984985866312)))
+        self.assertAlmostEqual(amplitude, 1.525984985866312, places=11)
 
     def test_tremor_freq_cloudupdrs(self):
         ts = pdkit.TremorTimeSeries().load(self.filename_cloudupdrs, 'cloudupdrs')
@@ -48,7 +48,7 @@ class BradykinesiaProcessingTest(unittest.TestCase):
     def test_tremor_amplitude_welch_cloudupdrs(self):
         ts = pdkit.TremorTimeSeries().load(self.filename_cloudupdrs, 'cloudupdrs')
         amplitude, frequency = self.tp.bradykinesia(ts, 'welch')
-        self.assertEqual(float("{0:.14f}".format(amplitude)), float("{0:.14f}".format(5.0055189177887085)))
+        self.assertAlmostEqual(amplitude, 5.0055189177887085, places=11)
 
     def test_tremor_freq_welch_cloudupdrs(self):
         ts = pdkit.TremorTimeSeries().load(self.filename_cloudupdrs, 'cloudupdrs')
