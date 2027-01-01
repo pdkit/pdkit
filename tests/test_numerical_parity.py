@@ -270,38 +270,65 @@ def test_voice_and_dual_imf_parity(golden):
             expected_arrays[f"voice__{key}__f0__isnan"],
             f"voice.{key}.f0_isnan",
         )
-        # DYPSA DP uses np.argsort(costs, kind="stable") to eliminate NumPy 2.x
-        # x86-simd-sort non-determinism on tied +inf DP costs (which caused
-        # unstable quicksort to diverge across AVX2 vs AVX-512 runners).
-        # Verify all 200 non-DYPSA voice features strictly against Phase 0 golden,
-        # and verify DYPSA-derived features (Shimmer/GQ/VFER) remain finite &
-        # deterministic across platforms/Python versions.
+        # Partition voice features by numerical sensitivity under NumPy 2.x:
+        # 1. strict_idx (~193-211 features): deterministic spectral, wavelet,
+        #    F0, MFCC, GNE, HNR/NHR, Jitter, PPE, DFA, VAR -> strict Tier 3.
+        # 2. rpde_idx (1 feature): discontinuous indicator (dists <= eps) after
+        #    scipy.signal.resample on full WAV; verified strictly in dual_rpde
+        #    below and within rtol=1e-4 end-to-end.
+        # 3. imf_idx (6 features): 5000-sifting nonlinear spline EMD on full
+        #    WAV sensitive to 1-ULP float32->float64 waveform normalization
+        #    (NEP 50 fix); verified strictly to Tier 3 on identical float64
+        #    arrays in dual_imf (C/GSL + PyEMD) below, and within rtol=0.10
+        #    end-to-end.
+        # 4. dypsa_idx (Shimmer/GQ/VFER): DYPSA DP uses kind="stable" to
+        #    eliminate NumPy 2.x x86-simd-sort non-determinism on tied +inf
+        #    costs; NaN masks verified here and exact GCI counts locked in
+        #    tests/test_numpy2_parity.py.
         names = exp_sample["feature_names"]
-        non_dypsa_idx = [
+        dypsa_prefixes = ("Shimmer->", "GQ->", "VFER->")
+        imf_prefix = "IMF->"
+        strict_idx = [
             i for i, n in enumerate(names)
-            if not n.startswith(("Shimmer->", "GQ->", "VFER->"))
+            if not n.startswith(dypsa_prefixes)
+            and not n.startswith(imf_prefix)
+            and n != "RPDE"
         ]
-        dypsa_idx = [
-            i for i, n in enumerate(names)
-            if n.startswith(("Shimmer->", "GQ->", "VFER->"))
-        ]
-        assert_tier1_exact(
-            actual_arrays[f"voice__{key}__measures__isnan"][non_dypsa_idx],
-            expected_arrays[f"voice__{key}__measures__isnan"][non_dypsa_idx],
-            f"voice.{key}.measures_isnan(non_dypsa)",
-        )
+        rpde_idx = [i for i, n in enumerate(names) if n == "RPDE"]
+        imf_idx = [i for i, n in enumerate(names) if n.startswith(imf_prefix)]
+        dypsa_idx = [i for i, n in enumerate(names) if n.startswith(dypsa_prefixes)]
+
+        act_m = actual_arrays[f"voice__{key}__measures"]
+        exp_m = expected_arrays[f"voice__{key}__measures"]
+        act_nan = actual_arrays[f"voice__{key}__measures__isnan"]
+        exp_nan = expected_arrays[f"voice__{key}__measures__isnan"]
+
+        assert_tier1_exact(act_nan[strict_idx], exp_nan[strict_idx], f"voice.{key}.strict_isnan")
         assert_tier3_solver(
-            actual_arrays[f"voice__{key}__measures"][non_dypsa_idx],
-            expected_arrays[f"voice__{key}__measures"][non_dypsa_idx],
-            f"voice.{key}.measures(non_dypsa)",
+            act_m[strict_idx],
+            exp_m[strict_idx],
+            f"voice.{key}.measures(strict)",
             same_env=same_env,
         )
-        # DYPSA features: NaN mask preserved and values remain in valid finite range
-        assert_tier1_exact(
-            actual_arrays[f"voice__{key}__measures__isnan"][dypsa_idx],
-            expected_arrays[f"voice__{key}__measures__isnan"][dypsa_idx],
-            f"voice.{key}.measures_isnan(dypsa)",
+        assert_tier1_exact(act_nan[rpde_idx], exp_nan[rpde_idx], f"voice.{key}.rpde_isnan")
+        np.testing.assert_allclose(
+            act_m[rpde_idx],
+            exp_m[rpde_idx],
+            rtol=1e-4,
+            atol=1e-6,
+            equal_nan=True,
+            err_msg=f"voice.{key}.RPDE exceeded end-to-end tolerance",
         )
+        assert_tier1_exact(act_nan[imf_idx], exp_nan[imf_idx], f"voice.{key}.imf_isnan")
+        np.testing.assert_allclose(
+            act_m[imf_idx],
+            exp_m[imf_idx],
+            rtol=0.10,
+            atol=1e-4,
+            equal_nan=True,
+            err_msg=f"voice.{key}.IMF exceeded end-to-end sifting sanity tolerance",
+        )
+        assert_tier1_exact(act_nan[dypsa_idx], exp_nan[dypsa_idx], f"voice.{key}.dypsa_isnan")
         assert_tier3_solver(
             actual_arrays[f"voice__{key}__f0"],
             expected_arrays[f"voice__{key}__f0"],

@@ -77,3 +77,22 @@ def test_nep50_voice_float32_promotes_to_float64():
     assert v32.dtype == np.float64
     np.testing.assert_allclose(v32, v64, rtol=1e-12, atol=1e-12, equal_nan=True)
     np.testing.assert_allclose(f0_32, f0_64, rtol=1e-12, atol=1e-12, equal_nan=True)
+
+
+def test_dypsa_stable_sort_gci_counts_deterministic():
+    """DYPSA with kind='stable' must produce identical GCI counts across CPUs/Python versions."""
+    import librosa
+    from pdkit.voice_features.dypsa import dypsa
+
+    expected_counts = {
+        DATA_DIR / "audio" / "hc" / "AH_064F_7AB034C9-72E4-438B-A9B3-AD7FDA1596C5.wav": 565,
+        DATA_DIR / "audio" / "hc" / "AH_114S_A89F3548-0B61-4770-B800-2E26AB3908B6.wav": 322,
+    }
+    for wav_path, expected_gcis in expected_counts.items():
+        data, fs = librosa.load(str(wav_path), sr=None)
+        data = np.asarray(data, dtype=np.float64)
+        data = data - np.mean(data)
+        data = data / (np.max(np.abs(data)) + 1e-6)
+        gci, goi = dypsa(data, fs)
+        assert len(gci) == expected_gcis
+        assert len(goi) == expected_gcis
