@@ -139,6 +139,83 @@ def generate_raw_fixtures(output_dir: Path = FIXTURES_DIR) -> dict[str, Path]:
     _write_lines(edge_ties, lines)
     paths["edge_equal_peaks"] = edge_ties
 
+    # 8. Edge case: cloudUPDRS 35-byte participant-refusal sentinel (mirrors session 2687)
+    edge_refusal = output_dir / "edge_cloudupdrs_refusal.csv"
+    edge_refusal.write_text("User selected I cannot do the test.", encoding="utf-8")
+    paths["edge_cloudupdrs_refusal"] = edge_refusal
+
+    # 9. OPDC paired 6D gait IMU (accel ~100 Hz + gyro ~200 Hz, 12.0 s walking bout)
+    opdc_gait_acc = output_dir / "opdc_gait_accel.csv"
+    opdc_gait_gyr = output_dir / "opdc_gait_gyro.csv"
+    acc_lines: list[str] = []
+    gyr_lines: list[str] = []
+    for i in range(1200):
+        sec = i * 0.01
+        t = 1000.0 + sec
+        # ~1.9 Hz step cadence (~0.95 Hz stride frequency), realistic vertical + AP + ML accel
+        ax = 0.45 * math.sin(2.0 * math.pi * 1.9 * sec) + 0.12 * math.sin(2.0 * math.pi * 3.8 * sec)
+        ay = 0.25 * math.cos(2.0 * math.pi * 0.95 * sec)
+        az = 9.81 + 1.35 * math.sin(2.0 * math.pi * 1.9 * sec + 0.2) + 0.35 * math.cos(
+            2.0 * math.pi * 3.8 * sec
+        )
+        acc_lines.append(f"{t:.6f},{ax:.8f},{ay:.8f},{az:.8f}")
+    for i in range(2400):
+        sec = i * 0.005
+        t = 1000.0 + sec
+        gx = 0.18 * math.sin(2.0 * math.pi * 0.95 * sec)
+        gy = 0.42 * math.cos(2.0 * math.pi * 1.9 * sec)
+        gz = 0.22 * math.sin(2.0 * math.pi * 0.95 * sec + 0.5)
+        gyr_lines.append(f"{t:.6f},{gx:.8f},{gy:.8f},{gz:.8f}")
+    _write_lines(opdc_gait_acc, acc_lines)
+    _write_lines(opdc_gait_gyr, gyr_lines)
+    paths["opdc_gait_accel"] = opdc_gait_acc
+    paths["opdc_gait_gyro"] = opdc_gait_gyr
+
+    # 10. HopkinsPD 2014 Unix-epoch reaction trace (starts with bVis=1, bPres=NaN)
+    hp_2014_react = output_dir / "hopkinspd_2014_react.csv"
+    lines = [
+        "1.411643097963E9,NaN,NaN,1.0,NaN",
+        "1.411643098363E9,150.0,400.0,1.0,1.0",
+        "1.411643098463E9,150.0,400.0,1.0,1.0",
+        "1.411643098963E9,NaN,NaN,0.0,NaN",
+        "1.411643099263E9,150.0,400.0,0.0,0.0",
+        "1.411643100000E9,NaN,NaN,1.0,NaN",
+        "1.411643100400E9,152.0,401.0,1.0,1.0",
+        "1.411643101000E9,NaN,NaN,0.0,NaN",
+        "1.411643101300E9,152.0,401.0,0.0,0.0",
+        "EOF",
+    ]
+    _write_lines(hp_2014_react, lines)
+    paths["hopkinspd_2014_react"] = hp_2014_react
+
+    # 11. HopkinsPD 2018 reaction trace starting with bVis=0, bPres=NaN (mirrors pdspa054)
+    hp_2018_react = output_dir / "hopkinspd_2018_react.csv"
+    lines = [
+        "1.515684437731E9,NaN,NaN,0.0,NaN",
+        "1.515684438734E9,NaN,NaN,1.0,NaN",
+        "1.515684439122E9,569.0,1190.0,1.0,1.0",
+        "1.515684439734E9,NaN,NaN,0.0,NaN",
+        "1.515684440034E9,569.0,1190.0,0.0,0.0",
+        "EOF",
+    ]
+    _write_lines(hp_2018_react, lines)
+    paths["hopkinspd_2018_react"] = hp_2018_react
+
+    # 12. Analytical ground-truth reaction trace: 4 clean trials with exact
+    # press latency = 0.40 s and release latency = 0.30 s (for Guardrail #4 checks)
+    synth_react = output_dir / "synthetic_reaction_clean.csv"
+    lines = []
+    for trial in range(4):
+        t_vis = 10.0 + trial * 5.0
+        lines.append(f"{t_vis:.6f},150.0,300.0,1,0")
+        lines.append(f"{t_vis + 0.40:.6f},150.0,300.0,1,1")
+        lines.append(f"{t_vis + 1.00:.6f},150.0,300.0,1,1")
+        lines.append(f"{t_vis + 1.50:.6f},150.0,300.0,0,1")
+        lines.append(f"{t_vis + 1.80:.6f},150.0,300.0,0,0")
+    lines.append("EOF")
+    _write_lines(synth_react, lines)
+    paths["synthetic_reaction_clean"] = synth_react
+
     return paths
 
 

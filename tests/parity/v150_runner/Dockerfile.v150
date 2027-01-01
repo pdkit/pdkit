@@ -1,0 +1,47 @@
+# Isolated, reproducible Python 3.11 runtime for capturing untouched PDkit v1.5.0
+# golden parity baselines (dual C/GSL libeemd+libclose_ret AND pure-Python EMD-signal).
+#
+# Usage:
+#   docker build -f tests/parity/v150_runner/Dockerfile.v150 -t pdkit-v150-baseline .
+#   ./tests/parity/v150_runner/run_v150_baseline.sh --mode docker --track public
+FROM python:3.11-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    OPENBLAS_CORETYPE=Haswell
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        cmake \
+        git \
+        libgsl-dev \
+        libsndfile1 \
+        pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+
+# Pinned legacy scientific stack compatible with untouched PDkit tag 1.5.0 (072ad983):
+# - numpy==1.23.5 (with OPENBLAS_CORETYPE=Haswell to prevent AVX-512 DGEMM corruption)
+# - scipy==1.12.0 (retains scipy.signal.hann used by untouched v1.5.0)
+# - pandas==1.5.3 (retains DataFrame.append used by untouched v1.5.0 TestResultSetOPDC)
+# - setuptools<81 (retains pkg_resources used by tsfresh==0.21.0)
+RUN python -m pip install --no-cache-dir --upgrade "pip<25" "setuptools<81" wheel && \
+    python -m pip install --no-cache-dir \
+        "numpy==1.23.5" \
+        "scipy==1.12.0" \
+        "pandas==1.5.3" \
+        "scikit-learn==1.3.2" \
+        "tsfresh==0.21.0" \
+        "PyWavelets==1.4.1" \
+        "pandas-validator==0.5.0" \
+        "pyarrow==15.0.2" \
+        "soundfile==0.12.1" \
+        "praat-parselmouth==0.4.6" \
+        "librosa==0.10.2.post1" \
+        "EMD-signal==1.6.4" \
+        "tqdm==4.66.5" \
+        "matplotlib==3.8.4"
+
+# Expect the host repo mounted at /repo (read-only) and output dir at /output
+ENTRYPOINT ["python"]
