@@ -11,6 +11,13 @@ Gait Time Series
     :members:
 
 
+Multi-Modality Sensor Containers
+=================================
+.. automodule:: pdkit.sensors
+    :members:
+    :show-inheritance:
+
+
 .. rubric:: References
 .. bibliography:: references.bib
     :labelprefix: G-
