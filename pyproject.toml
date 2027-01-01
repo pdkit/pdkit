@@ -82,6 +82,7 @@ exclude = ["tests*", "docs*"]
 version = {attr = "pdkit._version.__version__"}
 
 [tool.pytest.ini_options]
+testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
     "unit: Fast isolated unit tests.",
