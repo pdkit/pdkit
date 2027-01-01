@@ -16,11 +16,19 @@ import numpy as np
 from scipy.fftpack import rfft, fftfreq
 from scipy.signal import butter, lfilter, correlate, freqz
 
-import matplotlib.pyplot as plt
-
 import scipy.signal as sig
 from numpy import array
 from scipy.spatial.distance import euclidean
+
+
+def _require_pyplot():
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError as exc:
+        raise ImportError(
+            "Plotting requires matplotlib. Install it with: pip install 'pdkit[plot]'"
+        ) from exc
+    return plt
 
 
 def load_cloudupdrs_data(filename, convert_times=1000000000.0):
@@ -687,6 +695,7 @@ def butter_lowpass_filter(data, sample_rate, cutoff=10, order=4, plot=False):
     b, a = butter(order, normal_cutoff, btype='low', analog=False)
 
     if plot:
+        plt = _require_pyplot()
         w, h = freqz(b, a, worN=8000)
         plt.subplot(2, 1, 1)
         plt.plot(0.5*sample_rate*w/np.pi, np.abs(h), 'b')
@@ -945,6 +954,7 @@ def plot_segmentation(data, peaks, segment_indexes, figsize=(10, 5)):
         Will not return anything, instead it will plot the data and peaks with different colors for each class.
 
     """
+    plt = _require_pyplot()
     fig, ax = plt.subplots(figsize=figsize)
     plt.plot(data);
 
@@ -964,6 +974,7 @@ def DisplayBellmanK(data, ix):
     ix : numpy.ndarray
         Segment label for each sample, as returned by :func:`BellmanKSegment`.
     """
+    plt = _require_pyplot()
     plt.plot(data);
     for segment in np.unique(ix):
         plt.plot(np.where(ix == segment)[0],data[np.where(ix == segment)[0]],'o')
@@ -983,6 +994,7 @@ def plot_walk_turn_segments(data, window=[1, 1, 1]):
 
     contour_heights = data[pk] - p
 
+    plt = _require_pyplot()
     colors = [['red', 'green'][i] for i in c]
     plt.plot(data)
     plt.scatter(pk, data[pk], color=colors)
@@ -1058,6 +1070,7 @@ def plot_walks_turns(df, window=[1, 1, 1]):
     top_of_graph = np.concatenate([df[w] for w in walks]).max()
     contour_heights = df[peaks] - promis
 
+    plt = _require_pyplot()
     plt.plot(df)
     for w in walks:
 

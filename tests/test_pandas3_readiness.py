@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -41,7 +43,13 @@ def test_internal_validator_rejects_invalid_and_accepts_valid():
 
 def test_copy_on_write_strict_mode_no_readonly_or_chained_assignment_errors():
     """Simulate Pandas 3.0 mandatory Copy-on-Write (read-only views & no chained assignment)."""
-    with pd.option_context("mode.copy_on_write", True):
+    pd_major = int(pd.__version__.split(".")[0])
+    cow_ctx = (
+        contextlib.nullcontext()
+        if pd_major >= 3
+        else pd.option_context("mode.copy_on_write", True)
+    )
+    with cow_ctx:
         # GaitProcessor.heel_strikes & walk_direction_preheel previously mutated x.values in place
         df_gait = GaitTimeSeries().load_data(str(DATA_DIR / "cloudupdrs_gait.csv"), "cloudupdrs")
         gp = GaitProcessor(duration=120, distance=90)

@@ -17,12 +17,54 @@ concurrency:
 
 jobs:
   test:
-    name: Test (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    name: Test (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        include:
+          - label: Ubuntu · Py3.12 · Pandas 2.3 · all
+            os: ubuntu-latest
+            python-version: "3.12"
+            install-target: ".[all,dev]"
+            pandas-spec: "pandas>=2.3,<3.0"
+            native-expect: "both"
+            run-ruff: true
+          - label: Ubuntu · Py3.12 · Pandas 3.x · all
+            os: ubuntu-latest
+            python-version: "3.12"
+            install-target: ".[all,dev]"
+            pandas-spec: "pandas>=3.0,<4.0"
+            native-expect: "both"
+            run-ruff: false
+          - label: Ubuntu · Py3.13 · Pandas 3.x · all
+            os: ubuntu-latest
+            python-version: "3.13"
+            install-target: ".[all,dev]"
+            pandas-spec: "pandas>=3.0,<4.0"
+            native-expect: "both"
+            run-ruff: false
+          - label: Ubuntu · Py3.12 · Pandas 3.x · core-only
+            os: ubuntu-latest
+            python-version: "3.12"
+            install-target: ".[dev]"
+            pandas-spec: "pandas>=3.0,<4.0"
+            native-expect: "none"
+            run-ruff: false
+          - label: macOS arm64 · Py3.12 · Pandas 3.x · all
+            os: macos-latest
+            python-version: "3.12"
+            install-target: ".[all,dev]"
+            pandas-spec: "pandas>=3.0,<4.0"
+            native-expect: "both"
+            run-ruff: false
+          - label: Windows · Py3.12 · Pandas 3.x · all
+            os: windows-latest
+            python-version: "3.12"
+            install-target: ".[all,dev]"
+            pandas-spec: "pandas>=3.0,<4.0"
+            native-expect: "close_ret"
+            run-ruff: false
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -33,10 +75,11 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: "pip"
           cache-dependency-path: |
-            requirements.txt
+            pyproject.toml
             setup.py
 
-      - name: Install system and build dependencies
+      - name: Install Linux system & GSL build dependencies
+        if: runner.os == 'Linux' && matrix.native-expect != 'none'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -46,24 +89,50 @@ jobs:
             libgsl-dev \
             pkg-config
 
-      - name: Install Python dependencies and package
-        run: make dev
-
-      - name: Verify native C extensions were built
+      - name: Install macOS system & GSL build dependencies
+        if: runner.os == 'macOS' && matrix.native-expect != 'none'
         run: |
-          test -f pdkit/voice_features/_bin/libeemd.so
-          test -f pdkit/voice_features/_bin/libclose_ret.so
+          brew install gsl cmake libsndfile pkg-config
+
+      - name: Install Python dependencies and package
+        shell: bash
+        env:
+          PDKIT_SKIP_NATIVE: ${{ matrix.native-expect == 'none' && '1' || '0' }}
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "${{ matrix.install-target }}" "${{ matrix.pandas-spec }}"
+          python -c "import numpy, pandas, scipy; print('numpy:', numpy.__version__, 'pandas:', pandas.__version__, 'scipy:', scipy.__version__)"
+
+      - name: Verify native C extensions were built (Linux / macOS)
+        if: matrix.native-expect == 'both'
+        shell: bash
+        run: |
+          if [ "${RUNNER_OS}" = "macOS" ]; then
+            EXT="dylib"
+          else
+            EXT="so"
+          fi
+          test -f "pdkit/voice_features/_bin/libeemd.${EXT}"
+          test -f "pdkit/voice_features/_bin/libclose_ret.${EXT}"
+
+      - name: Verify native libclose_ret built (Windows)
+        if: matrix.native-expect == 'close_ret'
+        shell: bash
+        run: |
+          test -f "pdkit/voice_features/_bin/libclose_ret.dll"
 
       - name: Static analysis for NumPy 2.x removals (ruff NPY201)
+        if: matrix.run-ruff
         run: ruff check --select NPY201 pdkit tests
 
-      - name: Run test suite (Pandas 2.3 staging flags + strict pdkit warnings)
+      - name: Run test suite (strict pdkit warnings + golden parity)
+        shell: bash
         env:
           PDKIT_PANDAS3_STAGING: "1"
-        run: >
-          pytest -v tests
-          -W error::FutureWarning:pdkit
-          -W error::DeprecationWarning:pdkit
+        run: |
+          pytest -v tests \
+            -W error::FutureWarning:pdkit \
+            -W error::DeprecationWarning:pdkit
 
   build-sdist:
     name: Build & verify sdist
@@ -72,10 +141,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up Python 3.11
+      - name: Set up Python 3.12
         uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Install build tooling
         run: python -m pip install --upgrade pip build twine
@@ -110,10 +179,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up Python 3.11
+      - name: Set up Python 3.12
         uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Install Sphinx and docs requirements
         run: python -m pip install --upgrade pip -r docs/docs-requirements.txt

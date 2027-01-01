@@ -12,7 +12,7 @@ clean:
 
 dev:
 	pip install --upgrade pip build twine pytest ruff
-	pip install -e .
+	pip install -e ".[all,dev]"
 	pip freeze
 
 test:

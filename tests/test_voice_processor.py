@@ -10,7 +10,13 @@ import unittest
 import os
 import pandas as pd
 import numpy as np
-from pdkit import ComprehensiveVoiceProcessor
+
+try:
+    from pdkit import ComprehensiveVoiceProcessor
+    _HAS_VOICE = True
+except ImportError:
+    ComprehensiveVoiceProcessor = None
+    _HAS_VOICE = False
 
 class VoiceProcessorTest(unittest.TestCase):
 
@@ -37,6 +43,8 @@ class VoiceProcessorTest(unittest.TestCase):
 
     def _test_single_audio_file(self, audio_file, expected_csv):
         """Helper method to test a single audio file against expected features"""
+        if not _HAS_VOICE:
+            self.skipTest("Optional [voice] dependencies are not installed")
         vp = ComprehensiveVoiceProcessor(audio_file)
         measures, names, f0 = vp.extract_voice_analysis_features()
         

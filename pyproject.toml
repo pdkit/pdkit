@@ -1,0 +1,81 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdkit"
+dynamic = ["version"]
+description = "The Parkinson's Disease Data Science Toolkit"
+readme = {file = "README.md", content-type = "text/markdown"}
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12,<3.15"
+authors = [
+    {name = "PDkit Project members", email = "g.roussos@bbk.ac.uk"},
+]
+keywords = ["parkinson's disease", "digital biomarkers", "gait", "tremor", "wearables"]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    # Core scientific stack (SPEC 0 aligned: NumPy 2.x + dual Pandas 2.3/3.x)
+    "numpy>=2.0,<3.0",
+    "pandas>=2.3,<4.0",
+    "scipy>=1.14,<2.0",
+    "scikit-learn>=1.5,<2.0",
+    "PyWavelets>=1.6,<2.0",
+    "tqdm>=4.66,<5",
+    "tsfresh>=0.21.2,<1.0",
+]
+
+[project.optional-dependencies]
+voice = [
+    "soundfile>=0.12,<1.0",
+    "praat-parselmouth>=0.4.6,<1.0",
+    "librosa>=0.10.2,<2.0",
+    "EMD-signal>=1.6.4,<2.0",
+]
+dl = [
+    "keras>=3.5,<4.0",
+]
+plot = [
+    "matplotlib>=3.9,<4.0",
+]
+validation = [
+    "pandera[pandas]>=0.30,<1.0",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+    "build>=1.2",
+    "twine>=5.0",
+]
+all = [
+    "pdkit[voice,dl,plot,validation]",
+]
+
+[project.urls]
+Homepage = "https://github.com/pdkit/pdkit"
+Documentation = "https://pdkit.readthedocs.io"
+Source = "https://github.com/pdkit/pdkit"
+Tracker = "https://github.com/pdkit/pdkit/issues"
+
+[tool.setuptools]
+include-package-data = true
+zip-safe = false
+
+[tool.setuptools.packages.find]
+exclude = ["tests*", "docs*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "pdkit._version.__version__"}

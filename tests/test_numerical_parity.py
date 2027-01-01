@@ -241,6 +241,7 @@ def test_legacy_3d_gait_processor_parity(golden):
 
 
 def test_voice_and_dual_imf_parity(golden):
+    pytest.importorskip("librosa")
     from pdkit.voice_features.native.libeemd import eemd_hook
 
     _env, expected_all, expected_arrays, same_env = golden
