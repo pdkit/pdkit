@@ -208,34 +208,32 @@ setup(
     include_package_data=True,
     zip_safe=False,
 
-    # ---- Python 3.11 support ----
+    # ---- Python 3.11-3.13 support (Phase 2 NumPy 2.x upgrade) ----
     python_requires=">=3.11,<3.14",
 
     install_requires=[
-        # Core scientific stack (compatible with Python 3.11)
-        # NumPy 1.23.5+ has official Python 3.11 support; keep <2 to avoid
-        # downstream packages that may not yet be NumPy 2–ready.
-        "numpy>=1.23.5,<2.0",            # Py3.11 supported from 1.23.5
-        "pandas>=2.1,<2.4",              # pandas supports Py 3.11 (2.1–2.3)
-        "scipy>=1.10",                   # SciPy supports Py 3.11
+        # Core scientific stack (NumPy 2.x + Pandas 2.3 staging)
+        "numpy>=2.0,<3.0",
+        "pandas>=2.3,<3.0",
+        "scipy>=1.14,<2.0",
 
         # ML/feature extraction
-        "scikit-learn>=1.3,<1.8",        # modern sklearn w/ Py3.11 wheels
-        "tsfresh>=0.21.0",               # fixes for SciPy>=1.15 and NumPy>=2
+        "scikit-learn>=1.5,<2.0",
+        "tsfresh>=0.21.2,<1.0",          # removes pkg_resources; NumPy 2 + Pandas 3 ready
 
         # Plotting / utils
-        "matplotlib>=3.7",               # Matplotlib follows NEP29; Py3.11 OK
-        "tqdm>=4.65,<5",
+        "matplotlib>=3.9,<4.0",
+        "tqdm>=4.66,<5",
 
         # Audio + speech
-        "soundfile>=0.12,<0.14",         # 0.13.x tested on Py3.11
-        "praat-parselmouth>=0.4.6",
+        "soundfile>=0.12,<1.0",
+        "praat-parselmouth>=0.4.6,<1.0",
 
         # DL front-end (leave backend choice to user; TF/JAX/PyTorch optional)
         "keras>=3,<4",
 
-        "PyWavelets>=1.3,<2.0",
-        "librosa>=0.9,<1.0",
+        "PyWavelets>=1.6,<2.0",
+        "librosa>=0.10.2,<2.0",
         "EMD-signal>=1.6.4,<2.0",
     ],
 
@@ -258,6 +256,7 @@ setup(
         "Programming Language :: Python :: 3 :: Only",
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
+        "Programming Language :: Python :: 3.13",
         "Programming Language :: Python :: Implementation :: CPython",
         "Topic :: Software Development :: Libraries",
         "Topic :: Scientific/Engineering :: Bio-Informatics",

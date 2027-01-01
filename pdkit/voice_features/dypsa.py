@@ -163,7 +163,7 @@ def v_dypsa(s, fs, config=None, verbose=True, target_fs=None, debug=True):
         print(f"Total candidates before sorting: {len(gcic)}")
         print(f"First 10 candidates (unsorted): {gcic[:10, 0].astype(int)}")
     
-    sort_idx = np.argsort(gcic[:, 0])
+    sort_idx = np.argsort(gcic[:, 0], kind="stable")
     gcic = gcic[sort_idx]
     sew = sew[sort_idx]
     
@@ -770,7 +770,7 @@ def dpgci(gcic, s, Ch, fnwav, fs, config, debug=False):
             
             # Find N-best paths
             costs = f_c[fix] + f_cp + np.tile(q_cas, config.dy_nbest)[:min_len]
-            nbix = np.argsort(costs)[:config.dy_nbest]
+            nbix = np.argsort(costs, kind="stable")[:config.dy_nbest]
             
             f_c[rix] = costs[nbix] + g_cr[r]
             f_f[rix] = fix[nbix]
