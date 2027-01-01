@@ -48,6 +48,12 @@ _LAZY_EXPORTS: dict[str, tuple[str, str, str | None]] = {
     "detect_magnetic_disturbance": (".orientation", "detect_magnetic_disturbance", None),
     "estimate_ahrs_6d": (".orientation", "estimate_ahrs_6d", None),
     "estimate_ahrs_9d": (".orientation", "estimate_ahrs_9d", None),
+    # Composable multi-modality gait pipeline abstractions
+    "GaitStage": (".gait_pipeline", "GaitStage", None),
+    "GaitResult": (".gait_pipeline", "GaitResult", None),
+    "Legacy3DGaitStage": (".gait_pipeline", "Legacy3DGaitStage", None),
+    "GyroTurnDetectionStage": (".gait_pipeline", "GyroTurnDetectionStage", None),
+    "MagneticHeadingQualityStage": (".gait_pipeline", "MagneticHeadingQualityStage", None),
     # Optional [voice] exports
     "VoiceProcessor": (".voice_processor", "VoiceProcessor", "voice"),
     "ComprehensiveVoiceProcessor": (".voice_processor", "ComprehensiveVoiceProcessor", "voice"),
