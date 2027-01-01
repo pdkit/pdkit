@@ -57,6 +57,11 @@ SCHEMA_VERSION = "2.0"
 
 def _sha256_file(path: Path) -> str:
     h = hashlib.sha256()
+    if path.suffix.lower() in {".json", ".txt", ".md", ".csv"}:
+        # Normalize CRLF -> LF so Windows git checkouts match Linux/macOS hashes
+        data = path.read_bytes().replace(b"\r\n", b"\n")
+        h.update(data)
+        return h.hexdigest()
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(65536), b""):
             h.update(chunk)

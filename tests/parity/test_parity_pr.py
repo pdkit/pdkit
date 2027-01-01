@@ -322,16 +322,24 @@ def test_reaction_checkpoints_parity(v150_public_golden, parity_collector) -> No
 
 @pytest.mark.skipif(not _has_voice_deps(), reason="Voice optional extras not installed")
 def test_voice_and_dual_imf_checkpoints_parity(v150_public_golden, parity_collector) -> None:
+    from pdkit.voice_features.native.libeemd import eemd_hook
+
     cur_meta, cur_arrs = compute_voice_and_dual_imf_parity()
     ref_meta = v150_public_golden["meta"]["voice"]
     ref_arrs = v150_public_golden["arrays"]
     same_env = v150_public_golden["same_env"]
+    ref_native_imf = bool(
+        v150_public_golden["env"].get("native_extensions", {}).get("libeemd_bin_exists", False)
+    )
+    cur_native_imf = bool(eemd_hook._USING_NATIVE)
+    same_imf_backend = ref_native_imf == cur_native_imf
 
     for sample_key, expected in ref_meta["samples"].items():
         actual = cur_meta["samples"][sample_key]
+        names = expected["feature_names"]
         assert_tier1_exact(
             actual["feature_names"],
-            expected["feature_names"],
+            names,
             f"voice::{sample_key}::stage4_feature_names",
         )
         _check_and_record(
@@ -341,14 +349,38 @@ def test_voice_and_dual_imf_checkpoints_parity(v150_public_golden, parity_collec
             f"voice::{sample_key}::stage4_nan_mask",
             tier="tier1_exact",
         )
+
+        # Partition non-IMF (226 features) vs IMF (6 features, backend-dependent
+        # when compiled C/GSL libeemd vs pure-Python EMD-signal differs across OSes)
+        non_imf_idx = [i for i, n in enumerate(names) if not n.startswith("IMF->")]
+        imf_idx = [i for i, n in enumerate(names) if n.startswith("IMF->")]
+
+        act_m = cur_arrs[f"voice__{sample_key}__measures"]
+        exp_m = ref_arrs[f"voice__{sample_key}__measures"]
+
         _check_and_record(
             parity_collector,
-            cur_arrs[f"voice__{sample_key}__measures"],
-            ref_arrs[f"voice__{sample_key}__measures"],
-            f"voice::{sample_key}::stage4_measures",
+            act_m[non_imf_idx],
+            exp_m[non_imf_idx],
+            f"voice::{sample_key}::stage4_measures_non_imf",
             tier="tier3_solver",
             same_env=same_env,
         )
+        if same_imf_backend:
+            _check_and_record(
+                parity_collector,
+                act_m[imf_idx],
+                exp_m[imf_idx],
+                f"voice::{sample_key}::stage4_measures_imf",
+                tier="tier3_solver",
+                same_env=same_env,
+            )
+        else:
+            # Cross-backend (e.g. Windows PyEMD vs Linux/macOS C/GSL): NaN mask is
+            # already verified exact above and strict PyEMD parity is verified in dual_imf
+            valid_imf = act_m[imf_idx][~np.isnan(act_m[imf_idx])]
+            assert np.all(np.isfinite(valid_imf))
+
         _check_and_record(
             parity_collector,
             cur_arrs[f"voice__{sample_key}__f0"],
