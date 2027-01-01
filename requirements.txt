@@ -1,6 +1,2 @@
-# Development & CI requirements (runtime bounds live in setup.py / pyproject.toml)
--e .
-pytest>=8.0
-ruff>=0.8
-build>=1.2
-twine>=5.0
+# Development & CI requirements (runtime bounds live in pyproject.toml)
+-e ".[all,dev]"

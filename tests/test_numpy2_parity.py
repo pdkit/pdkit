@@ -61,6 +61,7 @@ def test_nep50_gait_float32_input_promotes_to_float64_internally():
 
 def test_nep50_voice_float32_promotes_to_float64():
     """librosa.load returns float32; voice_analysis must promote to float64 under NEP 50."""
+    pytest.importorskip("librosa")
     from pdkit.voice_features.voice_analysis_toolbox import voice_analysis
 
     rng = np.random.default_rng(42)
@@ -81,7 +82,7 @@ def test_nep50_voice_float32_promotes_to_float64():
 
 def test_dypsa_stable_sort_gci_counts_deterministic():
     """DYPSA with kind='stable' must produce identical GCI counts across CPUs/Python versions."""
-    import librosa
+    librosa = pytest.importorskip("librosa")
     from pdkit.voice_features.dypsa import dypsa
 
     expected_counts = {

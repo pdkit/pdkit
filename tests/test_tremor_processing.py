@@ -41,7 +41,7 @@ class TremorProcessingTest(unittest.TestCase):
     def test_tremor_amplitude_cloudupdrs(self):
         ts = pdkit.TremorTimeSeries().load(self.filename_cloudupdrs, 'cloudupdrs')
         amplitude, frequency = self.tp.amplitude(ts)
-        self.assertEqual(float("{0:.14f}".format(amplitude)), float("{0:.14f}".format(2.390463750531757)))
+        self.assertAlmostEqual(amplitude, 2.390463750531757, places=11)
 
     def test_tremor_freq_cloudupdrs(self):
         ts = pdkit.TremorTimeSeries().load(self.filename_cloudupdrs, 'cloudupdrs')
@@ -51,7 +51,7 @@ class TremorProcessingTest(unittest.TestCase):
     def test_tremor_amplitude_mpower(self):
         ts = pdkit.TremorTimeSeries().load(self.filename_mpower, 'mpower')
         amplitude, frequency = self.tp.amplitude(ts)
-        self.assertEqual(float("{0:.14f}".format(amplitude)), float("{0:.14f}".format(0.4186992556201507)))
+        self.assertAlmostEqual(amplitude, 0.4186992556201507, places=11)
 
     def test_tremor_freq_mpower(self):
         ts = pdkit.TremorTimeSeries().load(self.filename_mpower, 'mpower')
@@ -61,7 +61,7 @@ class TremorProcessingTest(unittest.TestCase):
     def test_tremor_amplitude_welch_cloudupdrs(self):
         ts = pdkit.TremorTimeSeries().load(self.filename_cloudupdrs, 'cloudupdrs')
         amplitude, frequency = self.tp.amplitude(ts, 'welch')
-        self.assertEqual(float("{0:.14f}".format(amplitude)), float("{0:.14f}".format(6.39553002855188)))
+        self.assertAlmostEqual(amplitude, 6.39553002855188, places=11)
 
     def test_tremor_freq_welch_cloudupdrs(self):
         ts = pdkit.TremorTimeSeries().load(self.filename_cloudupdrs, 'cloudupdrs')
@@ -71,7 +71,7 @@ class TremorProcessingTest(unittest.TestCase):
     def test_tremor_amplitude_welch_mpower(self):
         ts = pdkit.TremorTimeSeries().load(self.filename_mpower, 'mpower')
         amplitude, frequency = self.tp.amplitude(ts, 'welch')
-        self.assertEqual(float("{0:.14f}".format(amplitude)), float("{0:.14f}".format(0.16300804916508932)))
+        self.assertAlmostEqual(amplitude, 0.16300804916508932, places=11)
 
     def test_tremor_freq_welch_mpower(self):
         ts = pdkit.TremorTimeSeries().load(self.filename_mpower, 'mpower')

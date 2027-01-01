@@ -5,37 +5,39 @@
 #
 # Author(s): J.S. Pons, Alex Noble and George Roussos
 # -*- coding: utf-8 -*-
+"""Build hook for optional native C voice-feature libraries (libeemd, libclose_ret).
 
+All package metadata and dependencies are declared in ``pyproject.toml`` (PEP 621).
+Native C extensions are strictly optional and never bundled into PyPI sdists:
+when CMake or GNU GSL is unavailable (or ``PDKIT_SKIP_NATIVE=1`` is set), the
+build continues cleanly and PDkit uses its pure-Python fallbacks.
+"""
+
+import glob
 import os
+import platform
 import re
-import sys
+import shutil
 import subprocess
 import sys
-import shutil
-import platform
-import glob
 
-from setuptools import setup, find_packages, Extension
-from setuptools.command.install import install
+from setuptools import Extension, setup
 from setuptools.command.build_ext import build_ext as _build_ext
+from setuptools.command.install import install
 
-def get_version():
+
+def _get_version():
     with open(os.path.join("pdkit", "_version.py"), encoding="utf-8") as f:
         return re.search(r'__version__ = "([^"]+)"', f.read()).group(1)
 
-def readme():
-    with open("readme-pypi.rst", encoding="utf-8") as f:
-        return f.read()
-
-
-VERSION = get_version()
-
 
 class VerifyVersionCommand(install):
-    """Custom command to verify that the git tag matches our version"""
+    """Custom command to verify that the git tag matches our version."""
+
     description = "verify that the git tag matches our version"
 
     def run(self):
+        version = _get_version()
         if os.getenv("GITHUB_REF_TYPE") == "tag":
             tag = os.getenv("GITHUB_REF_NAME")
         else:
@@ -43,229 +45,105 @@ class VerifyVersionCommand(install):
         if not tag:
             sys.exit("No git tag found in environment (expected GITHUB_REF_NAME or GIT_TAG)")
         normalized_tag = tag[1:] if tag.startswith("v") else tag
-        if normalized_tag != VERSION:
-            info = "Git tag: {0} does not match the version of this app: {1}".format(
-                tag, VERSION
-            )
-            sys.exit(info)
+        if normalized_tag != version:
+            sys.exit(f"Git tag: {tag} does not match the version of this app: {version}")
 
 
 class BuildExtOptional(_build_ext):
-    """
-    Attempt to build C extensions, but continue if they fail.
-    This allows libeemd to be optional.
-    """
+    """Attempt to build optional native C libraries via CMake; continue if unavailable."""
+
     def run(self):
-        # Build libeemd
-        try:
-            self.build_libeemd()
-            print("libeemd C extension built successfully")
-        except Exception as e:
-            print(f"Warning: Could not build libeemd: {e}", file=sys.stderr)
-            print("Falling back to pure Python EMD (slower)", file=sys.stderr)
-        
-        # Build libclose_ret
-        try:
-            self.build_libclose_ret()
-            print("libclose_ret C extension built successfully")
-        except Exception as e:
-            print(f"Warning: Could not build libclose_ret: {e}", file=sys.stderr)
-            print("Falling back to pure Python RPDE (slower)", file=sys.stderr)
-        
-        # Continue with normal extension building (even if native libs failed)
+        if os.getenv("PDKIT_SKIP_NATIVE") == "1":
+            print("PDKIT_SKIP_NATIVE=1: skipping optional CMake native builds")
+            return
+
+        for label, builder, fallback in (
+            ("libeemd", self.build_libeemd, "pure Python EMD"),
+            ("libclose_ret", self.build_libclose_ret, "pure Python RPDE"),
+        ):
+            try:
+                builder()
+                print(f"{label} C extension built successfully")
+            except Exception as e:
+                print(f"Warning: Could not build {label}: {e}", file=sys.stderr)
+                print(f"Falling back to {fallback} (slower)", file=sys.stderr)
+
         try:
             super().run()
-        except:
-            pass  # No extensions to build is fine
-    
+        except Exception:
+            pass
+
+    @staticmethod
+    def _shared_lib_ext():
+        sysname = platform.system()
+        if sysname == "Windows":
+            return ".dll"
+        if sysname == "Darwin":
+            return ".dylib"
+        return ".so"
+
+    def _build_cmake_lib(self, name, source_rel, target_stem):
+        try:
+            subprocess.check_call(
+                ["cmake", "--version"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise RuntimeError("CMake not found") from exc
+
+        source_dir = os.path.abspath(source_rel)
+        build_temp = os.path.abspath(os.path.join(self.build_temp, f"{name}_build"))
+        os.makedirs(build_temp, exist_ok=True)
+
+        cmake_args = [
+            f"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY={build_temp}",
+            f"-DCMAKE_RUNTIME_OUTPUT_DIRECTORY={build_temp}",
+            "-DBUILD_SHARED_LIBS=ON",
+            "-DCMAKE_BUILD_TYPE=Release",
+        ]
+        subprocess.check_call(["cmake", source_dir] + cmake_args, cwd=build_temp)
+        subprocess.check_call(["cmake", "--build", ".", "--config", "Release"], cwd=build_temp)
+
+        ext = self._shared_lib_ext()
+        expected_name = f"lib{target_stem}{ext}"
+        patterns = [f"**/{expected_name}", f"**/{target_stem}{ext}"]
+        libs = []
+        for pat in patterns:
+            libs = glob.glob(os.path.join(build_temp, pat), recursive=True)
+            if libs:
+                break
+
+        if not libs:
+            raise RuntimeError(f"Built library {expected_name} not found in {build_temp}")
+
+        bin_dir = os.path.join("pdkit", "voice_features", "_bin")
+        os.makedirs(bin_dir, exist_ok=True)
+        dest = os.path.join(bin_dir, expected_name)
+        shutil.copy2(libs[0], dest)
+        print(f"Copied {os.path.basename(libs[0])} -> {dest}")
+
     def build_libeemd(self):
-        """Build libeemd using CMake"""
-        # Check CMake is available
-        try:
-            subprocess.check_call(['cmake', '--version'], 
-                                stdout=subprocess.DEVNULL, 
-                                stderr=subprocess.DEVNULL)
-        except (OSError, subprocess.CalledProcessError):
-            raise RuntimeError("CMake not found (install with: brew install cmake)")
-        
-        # Directories
-        source_dir = os.path.abspath(os.path.join('pdkit', 'voice_features', 'native', 'libeemd'))
-        build_temp = os.path.abspath(os.path.join(self.build_temp, 'libeemd_build'))
-        os.makedirs(build_temp, exist_ok=True)
-        
-        # Configure
-        cmake_args = [
-            f'-DCMAKE_LIBRARY_OUTPUT_DIRECTORY={build_temp}',
-            '-DBUILD_SHARED_LIBS=ON',
-            '-DCMAKE_BUILD_TYPE=Release',
-        ]
-        
-        print(f"Configuring libeemd with CMake...")
-        subprocess.check_call(['cmake', source_dir] + cmake_args, cwd=build_temp)
-        
-        # Build
-        print(f"Building libeemd...")
-        subprocess.check_call(['cmake', '--build', '.', '--config', 'Release'], cwd=build_temp)
-        
-        # Copy built library to voice_features/_bin/
-        bin_dir = os.path.join('pdkit', 'voice_features', '_bin')
-        os.makedirs(bin_dir, exist_ok=True)
-        
-        # Find built library
-        if platform.system() == 'Windows':
-            lib_pattern = '**/libeemd.dll'
-        elif platform.system() == 'Darwin':
-            lib_pattern = '**/libeemd.dylib'
-        else:
-            lib_pattern = '**/libeemd.so'
-        
-        libs = glob.glob(os.path.join(build_temp, lib_pattern), recursive=True)
-        if not libs:
-            # Also try without 'lib' prefix
-            alt_pattern = lib_pattern.replace('libeemd', 'eemd')
-            libs = glob.glob(os.path.join(build_temp, alt_pattern), recursive=True)
-        
-        if libs:
-            lib_name = os.path.basename(libs[0])
-            dest = os.path.join(bin_dir, lib_name)
-            shutil.copy2(libs[0], dest)
-            print(f"Copied {lib_name} to {bin_dir}")
-        else:
-            raise RuntimeError(f"Built library not found in {build_temp}")
-    
+        """Build optional libeemd shared library (requires GNU GSL)."""
+        self._build_cmake_lib(
+            "libeemd",
+            os.path.join("pdkit", "voice_features", "native", "libeemd"),
+            "eemd",
+        )
+
     def build_libclose_ret(self):
-        """Build libclose_ret using CMake"""
-        # Check CMake is available
-        try:
-            subprocess.check_call(['cmake', '--version'], 
-                                stdout=subprocess.DEVNULL, 
-                                stderr=subprocess.DEVNULL)
-        except (OSError, subprocess.CalledProcessError):
-            raise RuntimeError("CMake not found (install with: brew install cmake)")
-        
-        # Directories
-        source_dir = os.path.abspath(os.path.join('pdkit', 'voice_features', 'native', 'close_ret'))
-        build_temp = os.path.abspath(os.path.join(self.build_temp, 'close_ret_build'))
-        os.makedirs(build_temp, exist_ok=True)
-        
-        # Configure
-        cmake_args = [
-            f'-DCMAKE_LIBRARY_OUTPUT_DIRECTORY={build_temp}',
-            '-DBUILD_SHARED_LIBS=ON',
-            '-DCMAKE_BUILD_TYPE=Release',
-        ]
-        
-        print(f"Configuring libclose_ret with CMake...")
-        subprocess.check_call(['cmake', source_dir] + cmake_args, cwd=build_temp)
-        
-        # Build
-        print(f"Building libclose_ret...")
-        subprocess.check_call(['cmake', '--build', '.', '--config', 'Release'], cwd=build_temp)
-        
-        # Copy built library to voice_features/_bin/
-        bin_dir = os.path.join('pdkit', 'voice_features', '_bin')
-        os.makedirs(bin_dir, exist_ok=True)
-        
-        # Find built library
-        if platform.system() == 'Windows':
-            lib_pattern = '**/libclose_ret.dll'
-        elif platform.system() == 'Darwin':
-            lib_pattern = '**/libclose_ret.dylib'
-        else:
-            lib_pattern = '**/libclose_ret.so'
-        
-        libs = glob.glob(os.path.join(build_temp, lib_pattern), recursive=True)
-        if not libs:
-            # Also try without 'lib' prefix
-            alt_pattern = lib_pattern.replace('libclose_ret', 'close_ret')
-            libs = glob.glob(os.path.join(build_temp, alt_pattern), recursive=True)
-        
-        if libs:
-            lib_name = os.path.basename(libs[0])
-            dest = os.path.join(bin_dir, lib_name)
-            shutil.copy2(libs[0], dest)
-            print(f"Copied {lib_name} to {bin_dir}")
-        else:
-            raise RuntimeError(f"Built library not found in {build_temp}")
+        """Build optional libclose_ret shared library."""
+        self._build_cmake_lib(
+            "libclose_ret",
+            os.path.join("pdkit", "voice_features", "native", "close_ret"),
+            "close_ret",
+        )
 
 
 setup(
-    name="pdkit",
-    version=VERSION,
-    description="The Parkinson`s Disease Data Science Toolkit",
-    url="https://github.com/pdkit/pdkit",
-    project_urls={
-        "Source": "https://github.com/pdkit/pdkit",
-        "Tracker": "https://github.com/pdkit/pdkit/issues",
-    },
-    long_description=readme(),
-    long_description_content_type="text/x-rst",
-    keywords="parkinson`s disease",
-    author="PDkit Project members",
-    author_email="g.roussos@bbk.ac.uk",
-    license="MIT",
-    packages=find_packages(exclude=("tests", "docs")),
-    include_package_data=True,
-    zip_safe=False,
-
-    # ---- Python 3.11-3.13 support (Phase 2 NumPy 2.x upgrade) ----
-    python_requires=">=3.11,<3.14",
-
-    install_requires=[
-        # Core scientific stack (NumPy 2.x + Pandas 2.3 staging)
-        "numpy>=2.0,<3.0",
-        "pandas>=2.3,<3.0",
-        "scipy>=1.14,<2.0",
-
-        # ML/feature extraction
-        "scikit-learn>=1.5,<2.0",
-        "tsfresh>=0.21.2,<1.0",          # removes pkg_resources; NumPy 2 + Pandas 3 ready
-
-        # Plotting / utils
-        "matplotlib>=3.9,<4.0",
-        "tqdm>=4.66,<5",
-
-        # Audio + speech
-        "soundfile>=0.12,<1.0",
-        "praat-parselmouth>=0.4.6,<1.0",
-
-        # DL front-end (leave backend choice to user; TF/JAX/PyTorch optional)
-        "keras>=3,<4",
-
-        "PyWavelets>=1.6,<2.0",
-        "librosa>=0.10.2,<2.0",
-        "EMD-signal>=1.6.4,<2.0",
-    ],
-
-    setup_requires=[
-        'cmake>=3.12'
-    ],
-
-    # Optional DataFrame validation via Pandera (core uses pdkit.validation)
-    extras_require={
-        "validation": [
-            "pandera[pandas]>=0.30"      # modern DataFrame validation (Pandas 2 & 3)
-        ]
-    },
-
-    classifiers=[
-        "Intended Audience :: Developers",
-        "License :: OSI Approved :: MIT License",
-        "Natural Language :: English",
-        "Programming Language :: Python :: 3",
-        "Programming Language :: Python :: 3 :: Only",
-        "Programming Language :: Python :: 3.11",
-        "Programming Language :: Python :: 3.12",
-        "Programming Language :: Python :: 3.13",
-        "Programming Language :: Python :: Implementation :: CPython",
-        "Topic :: Software Development :: Libraries",
-        "Topic :: Scientific/Engineering :: Bio-Informatics",
-    ],
-
     ext_modules=[
-        Extension('pdkit.voice_features._libeemd_stub', sources=[])
+        Extension("pdkit.voice_features._libeemd_stub", sources=[]),
     ],
-
     cmdclass={
         "build_ext": BuildExtOptional,
         "verify": VerifyVersionCommand,

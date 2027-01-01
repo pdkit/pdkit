@@ -21,10 +21,6 @@ import pdkit
 from pdkit.gait_processor import GaitProcessor
 from pdkit.gait_time_series import GaitTimeSeries
 from pdkit.utils import compute_interpeak, load_data
-from pdkit.voice_features.imf_measure import compute_imf_measure
-from pdkit.voice_features.native.close_ret import close_ret_hook
-from pdkit.voice_features.native.libeemd import eemd_hook
-from pdkit.voice_features.rpde import compute_rpde
 from tests.parity.fixtures import (
     DATA_DIR,
     FIXTURES_DIR,
@@ -116,6 +112,13 @@ def capture_environment() -> dict[str, Any]:
         except Exception:
             return None
 
+    try:
+        from pdkit.voice_features.native.libeemd import eemd_hook as _eemd_hook
+
+        pyemd_available = _eemd_hook._PyEMD is not None
+    except Exception:
+        pyemd_available = False
+
     return {
         "python_version": sys.version,
         "python_version_info": list(sys.version_info[:3]),
@@ -140,7 +143,7 @@ def capture_environment() -> dict[str, Any]:
             "libeemd_bin_name": libeemd_bin.name,
             "libclose_ret_bin_exists": libclose_ret_bin.exists(),
             "libclose_ret_bin_name": libclose_ret_bin.name,
-            "pyemd_available": eemd_hook._PyEMD is not None,
+            "pyemd_available": pyemd_available,
         },
         "pip_freeze": pip_freeze,
     }
@@ -369,6 +372,10 @@ def compute_voice_and_dual_imf_parity() -> tuple[dict[str, Any], dict[str, np.nd
     """Capture ComprehensiveVoiceProcessor vectors, f0 contours, and dual C/GSL vs Python IMF/RPDE."""
     import librosa
     from pdkit import ComprehensiveVoiceProcessor
+    from pdkit.voice_features.imf_measure import compute_imf_measure
+    from pdkit.voice_features.native.close_ret import close_ret_hook
+    from pdkit.voice_features.native.libeemd import eemd_hook
+    from pdkit.voice_features.rpde import compute_rpde
 
     meta: dict[str, Any] = {"samples": {}}
     arrays: dict[str, np.ndarray] = {}

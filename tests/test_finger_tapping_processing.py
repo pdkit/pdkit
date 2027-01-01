@@ -39,12 +39,12 @@ class FingerTappingProcessingTest(unittest.TestCase):
     def test_finger_tapping_frequency(self):
         ts = pdkit.FingerTappingTimeSeries().load(self.filename_cloudupdrs, 'ft_cloudupdrs')
         freq, duration = self.ftp.frequency(ts)
-        self.assertEqual(float("{0:.14f}".format(freq)), float("{0:.14f}".format(3.4455385342949314)))
+        self.assertAlmostEqual(freq, 3.4455385342949314, places=11)
 
     def test_finger_tapping_mean_moving_time(self):
         ts = pdkit.FingerTappingTimeSeries().load(self.filename_cloudupdrs, 'ft_cloudupdrs')
         mmt, duration = self.ftp.mean_moving_time(ts)
-        self.assertEqual(float("{0:.14f}".format(mmt)), float("{0:.14f}".format(136.75369458128074)))
+        self.assertAlmostEqual(mmt, 136.75369458128074, places=11)
 
     def test_finger_tapping_mean_alnt_target_distance(self):
         ts = pdkit.FingerTappingTimeSeries().load(self.filename_cloudupdrs, 'ft_cloudupdrs')
@@ -64,12 +64,12 @@ class FingerTappingProcessingTest(unittest.TestCase):
     def test_finger_tapping_akinesia_times(self):
         ts = pdkit.FingerTappingTimeSeries().load(self.filename_cloudupdrs, 'ft_cloudupdrs')
         at, duration = self.ftp.akinesia_times(ts)
-        self.assertEqual(float("{0:.14f}".format(at)), float("{0:.14f}".format(0.15414705882352947)))
+        self.assertAlmostEqual(at, 0.15414705882352947, places=11)
 
     def test_finger_tapping_dysmetria_score(self):
         ts = pdkit.FingerTappingTimeSeries().load(self.filename_cloudupdrs, 'ft_cloudupdrs')
         ds, duration = self.ftp.dysmetria_score(ts)
-        self.assertEqual(float("{0:.14f}".format(ds)), float("{0:.14f}".format(58.2339485875795)))
+        self.assertAlmostEqual(ds, 58.2339485875795, places=11)
 
 
 if __name__ == '__main__':

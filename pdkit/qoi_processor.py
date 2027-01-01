@@ -8,7 +8,7 @@
 
 import numpy as np
 
-from keras.optimizers import adam
+from keras.optimizers import Adam
 
 from pdkit.models import RCL
 from pdkit.utils import window_features
@@ -57,7 +57,7 @@ class QoIProcessor(object):
                           dense_layers=[(512, 0.0, 0.5),
                                         (512, 0.0, 0.5)],
                           padding='same',
-                          optimizer=adam(lr=0.001),
+                          optimizer=Adam(learning_rate=0.001),
                           output_layer=[labels, output_activation]
                        )
     

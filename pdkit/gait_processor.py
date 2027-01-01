@@ -14,8 +14,16 @@ from pywt import wavedec
 from pdkit.processor import Processor
 from pdkit.gait_time_series import GaitTimeSeries
 
-import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
+
+def _require_matplotlib():
+    try:
+        import matplotlib.patches as mpatches
+        import matplotlib.pyplot as plt
+    except ImportError as exc:
+        raise ImportError(
+            "Plotting requires matplotlib. Install it with: pip install 'pdkit[plot]'"
+        ) from exc
+    return plt, mpatches
 
 from pdkit.utils import (load_data,
                         numerical_integration, 
@@ -643,6 +651,7 @@ class GaitProcessor(Processor):
             :param figsize: The size of the figure where we will plot the segmentation on top of the provided time series ((10, 5) default).
             :type figsize: tuple
         """
+        plt, mpatches = _require_matplotlib()
         data = x
         
         fig, ax = plt.subplots()
@@ -678,6 +687,7 @@ class GaitProcessor(Processor):
             :param figsize: The size of the figure where we will plot the segmentation on top of the provided time series ((10, 5) default).
             :type figsize: tuple
         """
+        plt, mpatches = _require_matplotlib()
         # fix this!!
         colors = 'bgrcmykwbgrcmykwbgrcmykw'
         
