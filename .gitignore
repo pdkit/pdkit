@@ -106,3 +106,8 @@ _bin/
 
 .DS_Store
 **/.DS_Store
+
+# Real clinical participant datasets, private golden baselines, and local parity reports (NEVER commit PII)
+data/
+tests/parity/golden_private/
+parity_reports/
