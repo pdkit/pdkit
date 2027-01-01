@@ -25,7 +25,11 @@ from tests.parity.capture import (
     compute_voice_and_dual_imf_parity,
 )
 from tests.parity.fixtures import FIXTURES_DIR
-from tests.parity.generate_golden import GOLDEN_DIR, verify_golden_manifest
+from tests.parity.generate_golden import (
+    ACTIVE_BASELINE_VERSION,
+    GOLDEN_DIR,
+    verify_golden_manifest,
+)
 from tests.parity.staging import is_cloudupdrs_refusal_file
 from tests.parity.tolerances import (
     TIER2_ATOL,
@@ -43,7 +47,7 @@ from tests.parity.tolerances import (
 
 pytestmark = pytest.mark.parity_pr
 
-V150_GOLDEN_DIR = GOLDEN_DIR / "v1.5.0"
+V150_GOLDEN_DIR = GOLDEN_DIR / ACTIVE_BASELINE_VERSION
 
 
 def _has_voice_deps() -> bool:
@@ -103,7 +107,7 @@ def _check_and_record(
 
 
 def test_manifest_and_loaders_stage1_parity(v150_public_golden, parity_collector) -> None:
-    assert v150_public_golden["manifest"]["baseline_version"] == "v1.5.0"
+    assert v150_public_golden["manifest"]["baseline_version"] == ACTIVE_BASELINE_VERSION
     assert v150_public_golden["manifest"]["track"] == "public"
 
     # CloudUPDRS refusal sentinel mirror

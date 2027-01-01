@@ -31,7 +31,12 @@ from tests.parity.capture import (
     compute_voice_and_dual_imf_parity,
 )
 from tests.parity.fixtures import DATA_DIR
-from tests.parity.generate_golden import GOLDEN_DIR, GOLDEN_PRIVATE_DIR, verify_golden_manifest
+from tests.parity.generate_golden import (
+    ACTIVE_BASELINE_VERSION,
+    GOLDEN_DIR,
+    GOLDEN_PRIVATE_DIR,
+    verify_golden_manifest,
+)
 from tests.parity.statistics import (
     PHYSICAL_LOA_BOUNDS,
     evaluate_statistical_agreement,
@@ -40,7 +45,7 @@ from tests.parity.statistics import (
 
 pytestmark = pytest.mark.parity_statistical
 
-V150_PUBLIC_DIR = GOLDEN_DIR / "v1.5.0"
+V150_PUBLIC_DIR = GOLDEN_DIR / ACTIVE_BASELINE_VERSION
 
 
 def _has_voice_deps() -> bool:
@@ -250,7 +255,11 @@ def test_track_b_stratified_per_cohort_statistical_agreement(
 ) -> None:
     """Guardrail #2: Per-cohort, per-modality Tier 2 agreement on real sessions (never pooled)."""
     raw_gdir = os.getenv("PDKIT_PRIVATE_GOLDEN_DIR", "").strip()
-    gdir = Path(raw_gdir).expanduser().resolve() if raw_gdir else GOLDEN_PRIVATE_DIR / "v1.5.0"
+    gdir = (
+        Path(raw_gdir).expanduser().resolve()
+        if raw_gdir
+        else GOLDEN_PRIVATE_DIR / ACTIVE_BASELINE_VERSION
+    )
     require = os.getenv("PDKIT_REQUIRE_PRIVATE_DATA", "0").strip() == "1"
     if not (gdir / "manifest.json").is_file():
         msg = f"Private golden baseline not found at {gdir}."

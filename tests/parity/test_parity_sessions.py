@@ -16,7 +16,11 @@ import numpy as np
 import pytest
 
 from tests.parity.capture import compute_track_b_real_sessions
-from tests.parity.generate_golden import GOLDEN_PRIVATE_DIR, verify_golden_manifest
+from tests.parity.generate_golden import (
+    ACTIVE_BASELINE_VERSION,
+    GOLDEN_PRIVATE_DIR,
+    verify_golden_manifest,
+)
 from tests.parity.staging import compute_tree_manifest, verify_tree_unchanged
 from tests.parity.tolerances import (
     TIER2_ATOL,
@@ -39,7 +43,7 @@ def _resolve_private_golden_dir() -> Path:
     raw = os.getenv("PDKIT_PRIVATE_GOLDEN_DIR", "").strip()
     if raw:
         return Path(raw).expanduser().resolve()
-    return GOLDEN_PRIVATE_DIR / "v1.5.0"
+    return GOLDEN_PRIVATE_DIR / ACTIVE_BASELINE_VERSION
 
 
 @pytest.fixture(scope="module")
