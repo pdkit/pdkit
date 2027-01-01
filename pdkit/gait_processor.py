@@ -6,13 +6,33 @@
 #
 # Author: Cosmin Stamate 
 
+from __future__ import annotations
+
+from typing import Any, Literal, Sequence, overload
+
 import numpy as np
 import pandas as pd
 
 from pywt import wavedec
 
-from pdkit.processor import Processor
+from pdkit.gait_pipeline import (
+    GaitResult,
+    GaitStage,
+    GyroTurnDetectionStage,
+    Legacy3DGaitStage,
+)
 from pdkit.gait_time_series import GaitTimeSeries
+from pdkit.orientation import OrientationMode, standardize_orientation
+from pdkit.processor import Processor
+from pdkit.sensors import (
+    Accel3D,
+    CoordinateFrame,
+    IMU6D,
+    MARG9D,
+    Modality,
+    SensorPlacement,
+    SensorRecording,
+)
 
 
 def _require_matplotlib():
@@ -91,7 +111,13 @@ class GaitProcessor(Processor):
                  delta=0.5,
                  stride_fraction=1.0/8.0,
                  duration=None,
-                 distance=None
+                 distance=None,
+                 *,
+                 stages: Sequence[GaitStage] | None = None,
+                 orientation_mode: OrientationMode | Literal["auto", "none", "gravity_3d", "ahrs_6d", "ahrs_9d_auto", "ahrs_9d"] = "auto",
+                 target_frame: CoordinateFrame = CoordinateFrame.BODY_IS_ML_PA,
+                 on_missing_modality: Literal["degrade", "raise"] = "degrade",
+                 on_unsupported_placement: Literal["degrade", "raise"] = "degrade",
                  ):
 
         super().__init__(sampling_frequency,
@@ -108,6 +134,201 @@ class GaitProcessor(Processor):
         self.stride_fraction = stride_fraction
         self.duration=duration
         self.distance=distance
+        self.stages: tuple[GaitStage, ...] | None = tuple(stages) if stages is not None else None
+        self.orientation_mode = orientation_mode
+        self.target_frame = target_frame
+        self.on_missing_modality = on_missing_modality
+        self.on_unsupported_placement = on_unsupported_placement
+
+    def _default_stages(self) -> tuple[GaitStage, ...]:
+        return (
+            Legacy3DGaitStage(distance=self.distance, duration=self.duration),
+            GyroTurnDetectionStage(),
+        )
+
+    @overload
+    def process(self, recording: MARG9D, *, orientation_mode: Any = ...) -> GaitResult: ...
+
+    @overload
+    def process(self, recording: IMU6D, *, orientation_mode: Any = ...) -> GaitResult: ...
+
+    @overload
+    def process(self, recording: Accel3D, *, orientation_mode: Any = ...) -> GaitResult: ...
+
+    @overload
+    def process(self, recording: pd.DataFrame, *, orientation_mode: Any = ...) -> GaitResult: ...
+
+    @overload
+    def process(self, recording: pd.Series, *, orientation_mode: Any = ...) -> GaitResult: ...
+
+    def process(
+        self,
+        recording: SensorRecording | pd.DataFrame | pd.Series,
+        *,
+        orientation_mode: OrientationMode | Literal["auto", "none", "gravity_3d", "ahrs_6d", "ahrs_9d_auto", "ahrs_9d"] | None = None,
+        target_frame: CoordinateFrame | None = None,
+        on_missing_modality: Literal["degrade", "raise"] | None = None,
+        on_unsupported_placement: Literal["degrade", "raise"] | None = None,
+    ) -> GaitResult:
+        """Execute the multi-modality gait pipeline across 3D, 6D, 9D, or legacy inputs.
+
+        1. Coerces legacy ``DataFrame`` / ``Series`` inputs to :class:`~pdkit.sensors.Accel3D`
+           without mutating the caller's object.
+        2. Standardizes orientation and coordinate frame via
+           :func:`~pdkit.orientation.standardize_orientation` (defaulting to
+           ``gravity_3d`` for 3D and ``ahrs_6d`` for 6D/9D; opt-in 9D heading via
+           ``orientation_mode="ahrs_9d_auto"``).
+        3. Runs each configured :class:`~pdkit.gait_pipeline.GaitStage`, gracefully
+           degrading (logging in ``skipped_stages``) or raising on missing sensor
+           modality / unsupported placement.
+        """
+        eff_ori_mode = self.orientation_mode if orientation_mode is None else orientation_mode
+        eff_target_frame = self.target_frame if target_frame is None else target_frame
+        eff_missing_mod = self.on_missing_modality if on_missing_modality is None else on_missing_modality
+        eff_bad_place = (
+            self.on_unsupported_placement
+            if on_unsupported_placement is None
+            else on_unsupported_placement
+        )
+
+        # 1. Coerce legacy DataFrame / Series inputs cleanly to Accel3D
+        input_was_legacy = False
+        if isinstance(recording, pd.Series):
+            input_was_legacy = True
+            vals = recording.to_numpy(dtype=np.float64, copy=True)
+            zero = np.zeros_like(vals)
+            df_coerced = pd.DataFrame(
+                {"acc_x": vals, "acc_y": zero, "acc_z": zero},
+                index=recording.index.copy(),
+            )
+            fs_hint = (
+                getattr(recording, "sampling_rate", None)
+                or recording.attrs.get("sampling_rate")
+                or self.sampling_frequency
+            )
+            typed_rec: Accel3D = SensorRecording.from_dataframe(
+                df_coerced,
+                sampling_rate_hz=float(fs_hint),
+                placement=SensorPlacement.UNKNOWN,
+                source="legacy_series",
+                convert_to_si=False,
+            )
+            # Legacy 1D Series already represents a scalar magnitude; skip 3D rotation unless requested
+            if orientation_mode is None and self.orientation_mode == "auto":
+                eff_ori_mode = OrientationMode.NONE
+        elif isinstance(recording, pd.DataFrame):
+            input_was_legacy = True
+            fs_hint = getattr(recording, "sampling_rate", None) or recording.attrs.get("sampling_rate")
+            if fs_hint is None and not isinstance(recording.index, (pd.DatetimeIndex, pd.TimedeltaIndex)):
+                fs_hint = self.sampling_frequency
+            typed_rec = SensorRecording.from_dataframe(
+                recording,
+                sampling_rate_hz=float(fs_hint) if fs_hint is not None else None,
+                placement=SensorPlacement.UNKNOWN,
+                source="legacy_dataframe",
+                convert_to_si=False,
+            )
+        elif isinstance(recording, Accel3D):
+            typed_rec = recording
+        else:
+            raise TypeError(
+                "recording must be Accel3D, IMU6D, MARG9D, pandas.DataFrame, or pandas.Series; "
+                f"got {type(recording).__name__}"
+            )
+
+        # 2. Orientation & coordinate-frame standardization
+        ori_result = standardize_orientation(
+            typed_rec,
+            mode=eff_ori_mode,
+            target_frame=eff_target_frame,
+            on_missing_modality=eff_missing_mod,
+        )
+        aligned = ori_result.recording
+
+        # 3. Execute capability-routed stage pipeline
+        active_stages = self.stages if self.stages is not None else self._default_stages()
+        recording_summary: dict[str, float] = {}
+        bouts_df: pd.DataFrame | None = None
+        strides_df: pd.DataFrame | None = None
+        turns_df: pd.DataFrame | None = None
+        skipped_stages: dict[str, str] = {}
+        stage_outputs: dict[str, dict[str, Any]] = {}
+        executed_stages: list[str] = []
+
+        context: dict[str, Any] = {
+            "processor": self,
+            "orientation": ori_result,
+            "raw_recording": typed_rec,
+        }
+
+        for stage in active_stages:
+            if not aligned.modality.satisfies(stage.required_modality):
+                reason = (
+                    f"requires modality {stage.required_modality.value!r}, "
+                    f"recording provides {aligned.modality.value!r}"
+                )
+                if eff_missing_mod == "raise":
+                    raise ValueError(f"Stage {stage.name!r} {reason}")
+                skipped_stages[stage.name] = reason
+                continue
+
+            if (
+                stage.supported_placements
+                and aligned.metadata.placement not in stage.supported_placements
+            ):
+                allowed = sorted(p.value for p in stage.supported_placements)
+                reason = (
+                    f"requires placement in {allowed}, "
+                    f"recording has {aligned.metadata.placement.value!r}"
+                )
+                if eff_bad_place == "raise":
+                    raise ValueError(f"Stage {stage.name!r} {reason}")
+                skipped_stages[stage.name] = reason
+                continue
+
+            if stage.requires_body_frame and aligned.metadata.frame is CoordinateFrame.DEVICE:
+                reason = "requires gravity/body-aligned frame, recording is in raw 'device' frame"
+                if eff_missing_mod == "raise":
+                    raise ValueError(f"Stage {stage.name!r} {reason}")
+                skipped_stages[stage.name] = reason
+                continue
+
+            out = stage.run(aligned, context)
+            executed_stages.append(stage.name)
+            stage_outputs[stage.name] = out
+            context[stage.name] = out
+
+            if isinstance(out.get("summary"), dict):
+                for k, v in out["summary"].items():
+                    recording_summary[k] = float(v)
+            if isinstance(out.get("bouts"), pd.DataFrame):
+                bouts_df = out["bouts"]
+            if isinstance(out.get("strides"), pd.DataFrame):
+                strides_df = out["strides"]
+            if isinstance(out.get("turns"), pd.DataFrame):
+                turns_df = out["turns"]
+
+        provenance: dict[str, Any] = {
+            "input_was_legacy": input_was_legacy,
+            "modality": aligned.modality.value,
+            "placement": aligned.metadata.placement.value,
+            "frame": aligned.metadata.frame.value,
+            "sampling_rate_hz": aligned.sampling_rate_hz,
+            "duration_s": aligned.duration_s,
+            "orientation": dict(ori_result.provenance),
+            "executed_stages": executed_stages,
+        }
+
+        return GaitResult(
+            recording_summary=recording_summary,
+            bouts=bouts_df,
+            strides=strides_df,
+            turns=turns_df,
+            modality_used=aligned.modality,
+            provenance=provenance,
+            skipped_stages=skipped_stages,
+            stage_outputs=stage_outputs,
+        )
         
     def freeze_of_gait(self, x):
         """ 

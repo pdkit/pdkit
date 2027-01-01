@@ -25,6 +25,13 @@ Orientation & Frame Standardization
     :show-inheritance:
 
 
+Multi-Modality Gait Pipeline
+=============================
+.. automodule:: pdkit.gait_pipeline
+    :members:
+    :show-inheritance:
+
+
 .. rubric:: References
 .. bibliography:: references.bib
     :labelprefix: G-
