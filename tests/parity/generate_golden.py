@@ -52,7 +52,7 @@ from tests.parity.fixtures import FIXTURES_DIR, generate_raw_fixtures
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 GOLDEN_PRIVATE_DIR = Path(__file__).resolve().parent / "golden_private"
-ACTIVE_BASELINE_VERSION = "v1.5.0+adr0002"
+ACTIVE_BASELINE_VERSION = "v1.5.0+adr0003"
 SCHEMA_VERSION = "2.0"
 
 

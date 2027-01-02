@@ -42,6 +42,29 @@ class TestResultSetOPDC:
 
         To write the `data frame` to a output file (name)
     """
+    OPDC_MEASUREMENT_PREFIXES = (
+        'OPDCv1.0.0-balance_pocket_accel_',
+        'OPDCv1.0.0-balance_pocket_gyro_',
+        'OPDCv1.0.0-balance_belt_accel_',
+        'OPDCv1.0.0-balance_belt_gyro_',
+        'OPDCv1.0.0-dexterity-left_tap_',
+        'OPDCv1.0.0-dexterity-right_tap_',
+        'OPDCv1.0.0-gait_pocket_accel_',
+        'OPDCv1.0.0-gait_pocket_gyro_',
+        'OPDCv1.0.0-gait_belt_accel_',
+        'OPDCv1.0.0-gait_belt_gyro_',
+        'OPDCv1.0.0-postural-tremor-left_accel_',
+        'OPDCv1.0.0-postural-tremor-left_gyro_',
+        'OPDCv1.0.0-postural-tremor-right_accel_',
+        'OPDCv1.0.0-postural-tremor-right_gyro_',
+        'OPDCv1.0.0-reaction_react_',
+        'OPDCv1.0.0-rest-tremor-left_accel_',
+        'OPDCv1.0.0-rest-tremor-left_gyro_',
+        'OPDCv1.0.0-rest-tremor-right_accel_',
+        'OPDCv1.0.0-rest-tremor-right_gyro_',
+        'OPDCv1.0.0-voice_audio_',
+    )
+
     def __init__(self, folder_relative_path):
         try:
             self.folder_relative_path = folder_relative_path
@@ -49,82 +72,92 @@ class TestResultSetOPDC:
             self.folder_name = self.__get_folder_name(folder_relative_path)
             self.dir_list = self.__get_dirs_list()
             self.features = pd.DataFrame()
-
-            path = self.__get_folder_absolute_path(folder_relative_path)
-            dirs = self.__get_dirs_list()
-
-            prefices = ['OPDCv1.0.0-balance_pocket_accel_',
-                        'OPDCv1.0.0-balance_pocket_gyro_',
-                        'OPDCv1.0.0-dexterity-left_tap_',
-                        'OPDCv1.0.0-dexterity-right_tap_',
-                        'OPDCv1.0.0-gait_pocket_accel_',
-                        'OPDCv1.0.0-gait_pocket_gyro_',
-                        'OPDCv1.0.0-postural-tremor-left_accel_',
-                        'OPDCv1.0.0-postural-tremor-left_gyro_',
-                        'OPDCv1.0.0-postural-tremor-right_accel_',
-                        'OPDCv1.0.0-postural-tremor-right_gyro_',
-                        'OPDCv1.0.0-reaction_react_',
-                        'OPDCv1.0.0-rest-tremor-left_accel',
-                        'OPDCv1.0.0-rest-tremor-left_gyro_',
-                        'OPDCv1.0.0-rest-tremor-right_accel_',
-                        'OPDCv1.0.0-rest-tremor-right_gyro_',
-                        'OPDCv1.0.0-voice_audio_']
-            for d in dirs:
-                if len( glob.glob(path+'/'+d+'/*') ) > 17:
-                    logging.warn('Detected duplicate measurements -- deleting duplicate files retaining most recent datafile')
-                wav = glob.glob(path+'/'+d+'/*.wav')
-                for w in wav:
-                    os.remove(w)
-                for p in prefices:
-                    g = glob.glob(path+'/'+d+'/'+p+'*')
-                    if len(g)>1:
-                        g.sort()
-                        for i in range(len(g)-1):
-                            os.remove(g[i])
-
         except IOError as e:
             ierr = "({}): {}".format(e.errno, e.strerror)
             logging.error("TestResultSet I/O error %s", ierr)
-
         except ValueError as verr:
-            logging.error("TestResultSet ValueError ->%s", verr.message)
-
-        except:
+            logging.error("TestResultSet ValueError ->%s", str(verr))
+        except Exception:
             logging.error("Unexpected error on TestResultSet init: %s", sys.exc_info()[0])
             logging.error("Unexpected error on TestResultSet init: %s", traceback.format_exc())
-        logging.debug("TestRestultSet init")
+        logging.debug("TestResultSetOPDC init")
+
+    @classmethod
+    def deduplicate_session_files(cls, files_list):
+        """Retain the most recent recording per OPDC prefix strictly in memory (ADR-0003).
+
+        Never deletes duplicate recordings or ``.wav`` files on disk.
+        """
+        candidates = sorted(
+            f for f in files_list if f.endswith('.csv') or f.endswith('.raw')
+        )
+        matched_set = set()
+        retained = []
+        for prefix in cls.OPDC_MEASUREMENT_PREFIXES:
+            matches = [f for f in candidates if f.startswith(prefix)]
+            if not matches:
+                continue
+            matched_set.update(matches)
+            if len(matches) > 1:
+                logging.warning(
+                    "Detected %d duplicate measurements for prefix %s -- "
+                    "retaining most recent datafile in memory (no files deleted)",
+                    len(matches),
+                    prefix,
+                )
+            retained.append(matches[-1])
+        # Preserve any non-prefixed CSV/RAW files deterministically
+        for f in candidates:
+            if f not in matched_set:
+                retained.append(f)
+        return sorted(retained)
 
     def __get_files_list(self, folder_absolute_path):
-        return [f for f in os.listdir(folder_absolute_path) if isfile(join(folder_absolute_path, f)) and ( f.endswith('.csv') or f.endswith('.raw'))]
+        raw_files = [
+            f
+            for f in sorted(os.listdir(folder_absolute_path))
+            if isfile(join(folder_absolute_path, f)) and (f.endswith('.csv') or f.endswith('.raw'))
+        ]
+        return self.deduplicate_session_files(raw_files)
 
     def __get_dirs_list(self):
-        return [f for f in os.listdir(self.folder_absolute_path) if (isdir(join(self.folder_absolute_path, f)) and not f.startswith('_'))]
+        return sorted(
+            f
+            for f in os.listdir(self.folder_absolute_path)
+            if isdir(join(self.folder_absolute_path, f)) and not f.startswith(('_', '.'))
+        )
 
     def __build_folder_path(self, folder_name):
         return join(self.folder_absolute_path, folder_name)
 
     @staticmethod
     def __get_session_id(filename):
-        # m = re.split('-|_|\.', filename)
         m = re.split('-|_', filename)
         last = len(m)
-        # l = [last-7, last-4, last-3, last-2]
-        l = [last-6, last-3, last-2, last-1]
-        return ''.join([m[i]+'-' for i in l])
+        if last < 6:
+            return filename
+        l = [last - 6, last - 3, last - 2, last - 1]
+        return ''.join([m[i] + '-' for i in l])
 
     @staticmethod
     def __get_measurement_name(abr_measurement_type, filename):
         m = re.split('-|_', filename)
         until = m.index(abr_measurement_type)
-        return ''.join([m[i]+'-' for i in range(1,until+1)])
+        return ''.join([m[i] + '-' for i in range(1, until + 1)])
 
     @staticmethod
     def __get_folder_absolute_path(folder_relative_path):
-        pwd = os.getcwd()
-        if folder_relative_path.startswith('.'):
-            return pwd + folder_relative_path[1:]
-        else:
-            return pwd + folder_relative_path
+        if os.path.isabs(folder_relative_path):
+            if os.path.isdir(folder_relative_path):
+                return os.path.abspath(folder_relative_path)
+            # Legacy compatibility: '/tests/data' interpreted relative to cwd
+            candidate = os.path.abspath(
+                os.path.join(os.getcwd(), folder_relative_path.lstrip('/'))
+            )
+            if os.path.isdir(candidate):
+                return candidate
+            return os.path.abspath(folder_relative_path)
+        return os.path.abspath(folder_relative_path)
 
     @staticmethod
     def __get_folder_name(folder_relative_path):
@@ -326,11 +359,7 @@ class TestResultSetOPDC:
 
         features = pd.DataFrame()
         for d in tqdm(self.dir_list):
-            # print("Working in directory: " + d)
-            if self.folder_relative_path.endswith('/'):
-                files_list = self.__get_files_list(self.folder_relative_path+d)
-            else:
-                files_list = self.__get_files_list(join(self.folder_relative_path,d))
+            files_list = self.__get_files_list(self.__build_folder_path(d))
             # features_tremor = self.__get_tremor_measurements(pd.DataFrame(), d, files_list)
             # print(files_list)
             features_tremor = self.__get_accel_measurements(pd.DataFrame(), d, files_list)
