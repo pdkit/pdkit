@@ -204,7 +204,30 @@ class GaitProcessingTest(unittest.TestCase):
         self.assertEqual(self.step_regularity, np.round(the_gait[13], 2))
         self.assertEqual(self.stride_regularity, np.round(the_gait[14], 2))
         self.assertEqual(self.symmetry, np.round(the_gait[15], 2))
-    
+
+    def test_heel_strikes_boundary_peak_and_empty_signal_adr0002(self):
+        """ADR-0002: boundary peaks (ismooth < decel) and flat signals must not crash."""
+        import pandas as pd
+
+        fs = 100.0
+        gp = GaitProcessor(sampling_frequency=fs)
+
+        # 1. Early boundary peak: strong 1.5 Hz cosine starting at peak near sample 0
+        # so the first smoothed peak falls inside [0, decel)
+        t = np.arange(500, dtype=np.float64) / fs
+        sig = pd.Series(np.cos(2.0 * np.pi * 1.5 * t) + 0.2 * np.cos(2.0 * np.pi * 3.0 * t))
+        strikes, strikes_idx = gp.heel_strikes(sig)
+        self.assertGreater(len(strikes_idx), 0)
+        self.assertTrue(np.all(strikes_idx >= 0))
+        self.assertTrue(np.all(strikes_idx < len(sig)))
+        self.assertEqual(strikes[0], 0.0)
+
+        # 2. Flat zero signal: zero transitions -> empty arrays, no IndexError
+        flat = pd.Series(np.zeros(200, dtype=np.float64))
+        s_empty, idx_empty = gp.heel_strikes(flat)
+        self.assertEqual(len(s_empty), 0)
+        self.assertEqual(len(idx_empty), 0)
+
 
 if __name__ == '__main__':
     pass

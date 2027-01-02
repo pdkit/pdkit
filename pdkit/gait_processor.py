@@ -561,22 +561,34 @@ class GaitProcessor(Processor):
             if filtered[segment[imax]] > filter_threshold:
                 strike_indices_smooth.append(segment[imax])
 
+        if not strike_indices_smooth:
+            return np.array([], dtype=np.float64), np.array([], dtype=np.int64)
+
         # Compute number of samples between peaks using the real part of the FFT:
         interpeak = compute_interpeak(data, self.sampling_frequency)
         decel = int(interpeak / 2)
 
-        # Find maximum peaks close to maximum peaks of smoothed data:
+        # Find maximum peaks close to maximum peaks of smoothed data,
+        # clamping the search window to [0, len(data)] to avoid empty
+        # negative-start slices on boundary peaks (ADR-0002):
+        n_samples = len(data)
         strikes_idx = []
         for ismooth in strike_indices_smooth:
-            istrike = np.argmax(data[ismooth - decel:ismooth + decel])
-            istrike = istrike + ismooth - decel
+            start = max(0, ismooth - decel)
+            end = min(n_samples, max(start + 1, ismooth + decel))
+            if end <= start:
+                continue
+            istrike = int(np.argmax(data[start:end])) + start
             strikes_idx.append(istrike)
 
-        strikes = np.asarray(strikes_idx)
+        if not strikes_idx:
+            return np.array([], dtype=np.float64), np.array([], dtype=np.int64)
+
+        strikes = np.asarray(strikes_idx, dtype=np.float64)
         strikes -= strikes[0]
         strikes = strikes / self.sampling_frequency
 
-        return strikes, np.array(strikes_idx)
+        return strikes, np.asarray(strikes_idx, dtype=np.int64)
 
     def gait_regularity_symmetry(self, x, average_step_duration='autodetect', average_stride_duration='autodetect', unbias=1, normalize=2):
         """ 

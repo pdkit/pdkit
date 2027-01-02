@@ -1,18 +1,19 @@
 {
   "adr_refs": [
-    "docs/adr/ADR-0001-reaction-processor-fsm.md"
+    "docs/adr/ADR-0001-reaction-processor-fsm.md",
+    "docs/adr/ADR-0002-gait-heel-strikes-edge-clamping.md"
   ],
   "array_count": 1116,
-  "baseline_version": "v1.5.0+adr0001",
+  "baseline_version": "v1.5.0+adr0002",
   "file_sha256": {
     "checkpoints_arrays.npz": "700b566b65067ae7d73cc40183d3c0435b0f3986af1612dc9164fce97c29d797",
     "checkpoints_metadata.json": "37944109e36c7e1ea24bbc050e11c8d98333e2d0ffd0dece5459a452228b5cc1",
-    "runtime_env.json": "d28b2938c69f1338f43f0de4340d05f5919ce3ba9bd6911166393d4a203a44d4"
+    "runtime_env.json": "62980e7d91e0b25f99c9d7a16e87e3730a71801df271708974ae6e178adaec00"
   },
-  "git_sha": "f03913a5b6cc0bdcef278ccc27eb583870eba1c3",
+  "git_sha": "2c37fecff0a15675ec8c330974594fc1f43475ea",
   "include_voice": true,
   "only_sections": [
-    "reaction"
+    "gait"
   ],
   "pdkit_version": "2.0.0",
   "schema_version": "2.0",
