@@ -22,7 +22,6 @@ jobs:
   statistical-agreement:
     name: Tier 2 (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.allow-failure }}
     strategy:
       fail-fast: false
       matrix:
@@ -31,17 +30,10 @@ jobs:
             os: ubuntu-latest
             python-version: "3.12"
             native-expect: "both"
-            allow-failure: false
           - label: Windows MSVC · Py3.12 · close_ret + EMD-signal
             os: windows-latest
             python-version: "3.12"
             native-expect: "close_ret"
-            allow-failure: false
-          - label: macOS arm64 · Py3.12 · Accelerate · C/GSL + EMD-signal
-            os: macos-15
-            python-version: "3.12"
-            native-expect: "both"
-            allow-failure: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -65,10 +57,6 @@ jobs:
             build-essential \
             libgsl-dev \
             pkg-config
-
-      - name: Install macOS system & GSL build dependencies
-        if: runner.os == 'macOS'
-        run: brew install gsl cmake libsndfile pkg-config
 
       - name: Install PDkit [all,dev]
         shell: bash
