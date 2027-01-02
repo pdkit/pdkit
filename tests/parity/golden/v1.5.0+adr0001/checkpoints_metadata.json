@@ -407,10 +407,10 @@
           "mean_release_button_time",
           "mean_total_reaction_time"
         ],
-        "press_t": 0.199999936,
-        "raise_t": 0.199999936,
+        "press_t": 0.399999872,
+        "raise_t": 0.30000000000000016,
         "status": "ok",
-        "total_t": 0.399999872
+        "total_t": 0.6999998720000001
       }
     },
     "hopkinspd_2018_react": {
@@ -438,9 +438,15 @@
         ]
       },
       "stage_4_features": {
-        "error_type": "UnboundLocalError",
-        "extract_features_returned": null,
-        "status": "error"
+        "feature_names": [
+          "mean_press_button_time",
+          "mean_release_button_time",
+          "mean_total_reaction_time"
+        ],
+        "press_t": 0.3879999999999999,
+        "raise_t": 0.2999999999999998,
+        "status": "ok",
+        "total_t": 0.6879999999999997
       }
     },
     "opdc_react": {
@@ -468,9 +474,15 @@
         ]
       },
       "stage_4_features": {
-        "error_type": "UnboundLocalError",
-        "extract_features_returned": null,
-        "status": "error"
+        "feature_names": [
+          "mean_press_button_time",
+          "mean_release_button_time",
+          "mean_total_reaction_time"
+        ],
+        "press_t": 0.44999999999999996,
+        "raise_t": 0.09999999999999987,
+        "status": "ok",
+        "total_t": 0.5499999999999998
       }
     },
     "synthetic_reaction_clean": {
@@ -503,10 +515,10 @@
           "mean_release_button_time",
           "mean_total_reaction_time"
         ],
-        "press_t": 0.2000000000000001,
-        "raise_t": 0.20000000000000018,
+        "press_t": 0.40000000000000024,
+        "raise_t": 0.3000000000000003,
         "status": "ok",
-        "total_t": 0.40000000000000024
+        "total_t": 0.7000000000000006
       }
     }
   },

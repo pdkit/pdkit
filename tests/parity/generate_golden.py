@@ -52,6 +52,7 @@ from tests.parity.fixtures import FIXTURES_DIR, generate_raw_fixtures
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 GOLDEN_PRIVATE_DIR = Path(__file__).resolve().parent / "golden_private"
+ACTIVE_BASELINE_VERSION = "v1.5.0+adr0001"
 SCHEMA_VERSION = "2.0"
 
 
@@ -238,7 +239,10 @@ def generate_versioned_baseline(
             cohorts=only_sections,
         )
 
-    merged_meta.update(new_meta)
+    if track == "private" and "cohorts" in merged_meta and "cohorts" in new_meta:
+        merged_meta["cohorts"].update(new_meta["cohorts"])
+    else:
+        merged_meta.update(new_meta)
     merged_arrays.update(new_arrays)
 
     output_dir.mkdir(parents=True, exist_ok=True)

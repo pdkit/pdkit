@@ -34,9 +34,9 @@ def test_versioned_public_baseline_manifest_and_adr_bump(tmp_path: Path) -> None
     assert "checkpoints_arrays.npz" in manifest["file_sha256"]
 
     meta = json.loads((out_v1 / "checkpoints_metadata.json").read_text(encoding="utf-8"))
-    # HopkinsPD 2018 fixture (starts with bVis=0, bPres=NaN) exposes v1.5.0 UnboundLocalError
-    assert meta["reaction"]["hopkinspd_2018_react"]["stage_4_features"]["status"] == "error"
-    assert meta["reaction"]["hopkinspd_2018_react"]["stage_4_features"]["error_type"] == "UnboundLocalError"
+    # Post ADR-0001, HopkinsPD 2018 fixture (starts with bVis=0, bPres=NaN) succeeds cleanly
+    assert meta["reaction"]["hopkinspd_2018_react"]["stage_4_features"]["status"] == "ok"
+    assert meta["reaction"]["synthetic_reaction_clean"]["stage_4_features"]["press_t"] == pytest.approx(0.40, abs=1e-9)
 
     # Missing ADR file must fail fast
     with pytest.raises(FileNotFoundError):

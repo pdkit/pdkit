@@ -6,11 +6,11 @@
 #
 # Author(s): J.S. Pons
 
-import sys
 import logging
+import math
+import sys
 
 import numpy as np
-import math
 
 
 class ReactionProcessor:
@@ -29,119 +29,126 @@ class ReactionProcessor:
         >>> rs = pdkit.ReactionTimeSeries().load(path_to_data, 'opdc_react')
         >>> rp.extract_features(rs)
     """
+
     def __init__(self, window=6):
         try:
-            self.window = window # secs
-
+            self.window = window  # secs
             logging.debug("ReactionProcessor init")
-
         except IOError as e:
             ierr = "({}): {}".format(e.errno, e.strerror)
             logging.error("ReactionProcessor I/O error %s", ierr)
-
         except ValueError as verr:
-            logging.error("ReactionProcessor ValueError ->%s", verr.message)
-
-        except:
+            logging.error("ReactionProcessor ValueError ->%s", str(verr))
+        except Exception:
             logging.error("Unexpected error on ReactionProcessor init: %s", sys.exc_info()[0])
 
     def reaction_times(self, data_frame):
         """
-            Computer press, raise and total reaction times.
+            Compute mean press, release (raise), and total reaction times.
 
-            :param data_frame: the data frame
+            Tracks stimulus visibility (``bVis``) and finger contact (``bPres``)
+            transitions via a four-state machine (governed by ``ADR-0001``):
+
+            - ``bVis`` rising edge (``False -> True``): records ``start_press``
+              and begins awaiting the first valid finger press.
+            - First ``bPres == True`` while ``bVis == True``: records press
+              latency ``td - start_press``.
+            - ``bVis`` falling edge (``True -> False``): if the participant
+              pressed during the visible window, records ``start_raise`` and
+              awaits the first finger release (``bPres == False`` on a
+              subsequent non-visible row).
+            - First ``bPres == False`` while awaiting release: records release
+              latency ``td - start_raise`` and returns to idle so trailing
+              non-visible idle rows are ignored.
+
+            :param data_frame: the reaction time series data frame with ``td``,
+                ``bVis``, and ``bPres`` columns
             :type data_frame: pandas.DataFrame
-            :return press: avg time from button visible until button pressed
+            :return press: mean time (s) from button visible until button pressed
+                (``nan`` if no valid presses occurred)
             :rtype press: float
-            :return raise: avg time from button removed until button released
+            :return raise: mean time (s) from button removed until button released
+                (``nan`` if no valid releases occurred)
             :rtype raise: float
-            :return total: avg total reaction time
+            :return total: sum of mean press and mean release reaction times (s)
+                (``nan`` if either component is unavailable)
             :rtype total: float
-
         """
         visibleb = False
-        pressed = False
-        raised = False
-        tmp = []
-        for index, row in data_frame.iterrows():
-            #print(row)
-            if not visibleb and row['bVis']==True: # assertion: not possible to have reaction of 0 sec
-                start_time_to_press = row['td']
-                end_time_to_press = 0
+        awaiting_press = False
+        pressed_in_trial = False
+        awaiting_release = False
+        start_time_to_press = None
+        start_time_to_raise = None
+        press_times = []
+        raise_times = []
+
+        for _index, row in data_frame.iterrows():
+            td = float(row["td"])
+            bvis = bool(row["bVis"])
+            bpres = bool(row["bPres"])
+
+            if not visibleb and bvis:
+                # Stimulus appeared: begin a fresh trial
                 visibleb = True
-                pressed = False
-                raised = False
-            elif visibleb and not pressed and row['bPres']==True:
-                end_time_to_press = row['td']
-                tmp.append(('down', end_time_to_press - start_time_to_press))
-                visibleb = True
-                pressed = True
-                raised = False
-            elif visibleb and pressed and row['bPres']==True:
-                # nothing to do -- skip
-                visibleb = True
-                pressed = True
-                raised = False
-            elif visibleb and row['bVis']==False: # assertion: not possible to have reaction of 0 sec
-                start_time_to_raise = row['td']
-                end_time_to_raise = 0
+                awaiting_press = True
+                pressed_in_trial = False
+                awaiting_release = False
+                start_time_to_press = td
+            elif visibleb and not bvis:
+                # Stimulus disappeared (checked BEFORE bPres so holds do not mask off-edge)
                 visibleb = False
-                pressed = False
-                raised = False
-            elif not visibleb and row['bPres']==True:
-                # nothing to do -- skip
-                visibleb = False
-                pressed = True
-                raised = False
-            elif not visibleb and row['bPres']==False:
-                end_time_to_raise = row['td']
-                tmp.append(('up', end_time_to_press - start_time_to_press))
-                visibleb = False
-                pressed = False
-                raised = True
-            elif visibleb and pressed and row['bPres']==False:
-                # error raising while button visible
-                logging.warn('In ReactionProcessor found finger raised in error while button visible. Ignoring action.')
+                awaiting_press = False
+                if pressed_in_trial:
+                    start_time_to_raise = td
+                    awaiting_release = True
+                else:
+                    awaiting_release = False
+                pressed_in_trial = False
+            elif visibleb and bvis:
+                if awaiting_press and bpres:
+                    press_times.append(td - start_time_to_press)
+                    awaiting_press = False
+                    pressed_in_trial = True
+                elif pressed_in_trial and not bpres:
+                    logging.warning(
+                        "In ReactionProcessor found finger raised in error while button visible. Ignoring action."
+                    )
             else:
-                # logging.error(np.where(data_frame.index==index)[0])
-                # logging.error(row)
-                logging.warn("In ReactionProcessor invalid finger lift detected. Ignoring action")
-        # print(tmp)
-        press_t = 0
-        raise_t = 0
-        length = len(tmp)
-        for i in range(length):
-            if (i%2)==0:
-                action, time_diff = tmp[i]
-                press_t += time_diff
-                if i+1 < length:
-                    action, time_diff = tmp[i+1]
-                    raise_t += time_diff
-        total = (press_t + raise_t) / length
-        press_t /= length
-        raise_t /= length
+                # Button not visible (not visibleb and not bvis)
+                if awaiting_release and not bpres:
+                    raise_times.append(td - start_time_to_raise)
+                    awaiting_release = False
+                # Idle rows before first stimulus or after release are ignored cleanly
 
-
-        #freq = sum(data_frame.action_type == 1) / data_frame.td[-1]
-        #duration = math.ceil(data_frame.td[-1])
-
+        press_t = float(np.mean(press_times)) if press_times else float("nan")
+        raise_t = float(np.mean(raise_times)) if raise_times else float("nan")
+        total = (
+            press_t + raise_t
+            if (math.isfinite(press_t) and math.isfinite(raise_t))
+            else float("nan")
+        )
         return press_t, raise_t, total
 
-    def extract_features(self, data_frame, pre=''):
+    def extract_features(self, data_frame, pre=""):
         """
-            This method extracts all the features available under the Reaction Processor class.
+            Extract press, release, and total reaction time features.
 
-            :param data_frame: the data frame
+            :param data_frame: the reaction time series data frame
             :type data_frame: pandas.DataFrame
-            :return: 'frequency', 'moving_frequency','continuous_frequency','mean_moving_time','incoordination_score', \
-                    'mean_alnt_target_distance','kinesia_scores', 'akinesia_times','dysmetria_score'
-            :rtype: list
-
+            :param pre: optional key prefix prepended to each feature name
+            :type pre: str
+            :return: dictionary containing ``mean_press_button_time``,
+                ``mean_release_button_time``, and ``mean_total_reaction_time``
+            :rtype: dict
         """
         try:
             p, r, t = self.reaction_times(data_frame)
-            return {pre+'mean_press_button_time': p,
-                    pre+'mean_release_button_time': r,
-                    pre+'mean_total_reaction_time': t}
-        except:
+            return {
+                pre + "mean_press_button_time": p,
+                pre + "mean_release_button_time": r,
+                pre + "mean_total_reaction_time": t,
+            }
+        except Exception:
             logging.error("Error in ReactionProcessor while extracting features: %s", sys.exc_info()[0])
+            return None

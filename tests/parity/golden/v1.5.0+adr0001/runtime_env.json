@@ -149,7 +149,7 @@
     "pandas==3.1.2",
     "pandera==0.37.1",
     "patsy==1.0.3",
-    "-e git+https://github.com/gkroussos/pdkit.git@1c59e2a9a7c9273e94230fade7b598219c2fe21e#egg=pdkit",
+    "-e git+https://github.com/gkroussos/pdkit.git@f03913a5b6cc0bdcef278ccc27eb583870eba1c3#egg=pdkit",
     "pillow==13.0.0",
     "platformdirs==4.16.0",
     "pluggy==1.7.0",
