@@ -1,0 +1,63 @@
+name: Tier 2 Statistical Agreement (macOS arm64)
+
+# Dedicated workflow for Apple Silicon Accelerate Tier 2 statistical agreement
+# so hosted macOS runner capacity timeouts never turn the primary Linux/Windows
+# Tier 2 Statistical Agreement workflow badge red.
+
+on:
+  push:
+    tags:
+      - "v*"
+  schedule:
+    # Nightly Apple Silicon statistical agreement sweep (03:15 UTC)
+    - cron: "15 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parity-statistical-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  statistical-agreement-macos:
+    name: Tier 2 (macOS arm64 · Py3.12 · Accelerate · C/GSL + EMD-signal)
+    runs-on: macos-15
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: |
+            pyproject.toml
+            setup.py
+
+      - name: Install macOS system & GSL build dependencies
+        run: brew install gsl cmake libsndfile pkg-config
+
+      - name: Install PDkit [all,dev]
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[all,dev]" "pandas>=3.0,<4.0"
+
+      - name: Run Tier 1 + Tier 2 statistical agreement gate (macOS arm64)
+        run: |
+          pytest -v tests \
+            -m "parity_pr or parity_statistical" \
+            --parity-report-dir parity_reports/tier2_macos \
+            -W error::FutureWarning:pdkit \
+            -W error::DeprecationWarning:pdkit
+
+      - name: Upload Tier 2 statistical agreement summary (macOS arm64)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tier2-statistical-agreement-macos-15
+          path: parity_reports/tier2_macos/
+          retention-days: 30
