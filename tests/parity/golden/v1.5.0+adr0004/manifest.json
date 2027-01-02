@@ -2,20 +2,20 @@
   "adr_refs": [
     "docs/adr/ADR-0001-reaction-processor-fsm.md",
     "docs/adr/ADR-0002-gait-heel-strikes-edge-clamping.md",
-    "docs/adr/ADR-0003-test-result-set-opdc-nondestructive.md"
+    "docs/adr/ADR-0003-test-result-set-opdc-nondestructive.md",
+    "docs/adr/ADR-0004-finger-tapping-opdc-single-event.md"
   ],
   "array_count": 1116,
-  "baseline_version": "v1.5.0+adr0003",
+  "baseline_version": "v1.5.0+adr0004",
   "file_sha256": {
     "checkpoints_arrays.npz": "700b566b65067ae7d73cc40183d3c0435b0f3986af1612dc9164fce97c29d797",
     "checkpoints_metadata.json": "37944109e36c7e1ea24bbc050e11c8d98333e2d0ffd0dece5459a452228b5cc1",
-    "runtime_env.json": "49cf462d0ffa005617706d5dbefd87009d4dc49de460388ae7392828af3591fd",
-    "tables/track_a_trs.json": "aa8e91e919aefff9f231fa933796a0c352f39b016c418e8820a6280a961a980f"
+    "runtime_env.json": "8080b180936a08da1b5b057e4ff77418227e1305584b9061495bf6a2a278e439"
   },
-  "git_sha": "f5b73e1713a4b8f9fbbee4e7bc7138cea762fc1c",
+  "git_sha": "a681fb1162304926cfcef8ab5b79180d95b9cb3d",
   "include_voice": true,
   "only_sections": [
-    "result_set_updrs"
+    "finger_tapping"
   ],
   "pdkit_version": "2.0.0",
   "schema_version": "2.0",
