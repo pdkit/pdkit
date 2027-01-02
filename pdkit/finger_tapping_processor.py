@@ -35,17 +35,17 @@ class FingerTappingProcessor:
         try:
             self.window = window # secs
 
-            logging.debug("TremorProcessor init")
+            logging.debug("FingerTappingProcessor init")
 
         except IOError as e:
             ierr = "({}): {}".format(e.errno, e.strerror)
-            logging.error("TremorProcessor I/O error %s", ierr)
+            logging.error("FingerTappingProcessor I/O error %s", ierr)
 
         except ValueError as verr:
-            logging.error("TremorProcessor ValueError ->%s", verr.message)
+            logging.error("FingerTappingProcessor ValueError ->%s", str(verr))
 
-        except:
-            logging.error("Unexpected error on TremorProcessor init: %s", sys.exc_info()[0])
+        except Exception:
+            logging.error("Unexpected error on FingerTappingProcessor init: %s", sys.exc_info()[0])
 
     def frequency(self, data_frame, crop='no'):
         """
@@ -153,18 +153,27 @@ class FingerTappingProcessor:
 
         raise_timestamps = data_frame.td[data_frame.action_type == 1]
         down_timestamps = data_frame.td[data_frame.action_type == 0]
-        down_timestamps_slice = down_timestamps.iloc[1:].values
-        raise_timestamps_slice = raise_timestamps.iloc[0:-1].values
-        if (down_timestamps_slice.shape[0] != raise_timestamps_slice.shape[0]):
-            size = down_timestamps_slice.shape[0]
-            newSize = np.resize(raise_timestamps_slice, size)
-            diff = down_timestamps_slice - newSize
+        if down_timestamps.empty:
+            # Single-event tap streams (e.g. ft_opdc / HopkinsPD where every row has action_type==1):
+            # compute variance of consecutive inter-tap intervals (ADR-0004).
+            taps = raise_timestamps.to_numpy(dtype=np.float64)
+            if crop != 'no':
+                taps = taps[:-1]
+            diff = np.diff(taps)
+            inc_s = float(np.var(diff, dtype=np.float64) * 1000.0) if len(diff) > 0 else float('nan')
         else:
-            diff = down_timestamps_slice - raise_timestamps_slice
+            down_timestamps_slice = down_timestamps.iloc[1:].values
+            raise_timestamps_slice = raise_timestamps.iloc[0:-1].values
+            if (down_timestamps_slice.shape[0] != raise_timestamps_slice.shape[0]):
+                size = down_timestamps_slice.shape[0]
+                newSize = np.resize(raise_timestamps_slice, size)
+                diff = down_timestamps_slice - newSize
+            else:
+                diff = down_timestamps_slice - raise_timestamps_slice
 
-        if crop != 'no':
-            diff = diff[:-1]
-        inc_s = np.var(diff[np.arange(1, len(diff), 2)], dtype=np.float64) * 1000.0
+            if crop != 'no':
+                diff = diff[:-1]
+            inc_s = np.var(diff[np.arange(1, len(diff), 2)], dtype=np.float64) * 1000.0
 
         if crop == 'no':
             duration = math.ceil(data_frame.td.iloc[-1])
@@ -184,6 +193,21 @@ class FingerTappingProcessor:
 
         """
         df_down = data_frame[data_frame.action_type==0]
+        if df_down.empty:
+            # Single-event tap streams (e.g. ft_opdc / HopkinsPD): every row with action_type==1
+            # is a tap position; compute mean Euclidean distance between consecutive taps (ADR-0004).
+            df_taps = data_frame[data_frame.action_type == 1]
+            if crop != 'no':
+                df_taps = df_taps.iloc[:-1]
+            if len(df_taps) < 2:
+                duration = math.ceil(df_taps.td.iloc[-1]) if len(df_taps) == 1 else 0
+                return float('nan'), duration
+            dx = np.diff(df_taps.x.to_numpy(dtype=np.float64))
+            dy = np.diff(df_taps.y.to_numpy(dtype=np.float64))
+            matd = float(np.mean(np.sqrt(dx ** 2 + dy ** 2)))
+            duration = math.ceil(df_taps.td.iloc[-1])
+            return matd, duration
+
         if crop == 'no':
             dist = np.sqrt((df_down.x.iloc[1:-1].to_numpy() - df_down.x.iloc[0:-2].to_numpy())**2+
                            (df_down.y.iloc[1:-1].to_numpy() - df_down.y.iloc[0:-2].to_numpy())**2)
@@ -237,6 +261,15 @@ class FingerTappingProcessor:
             raise_timestamps = data_frame.td[data_frame.action_type == 1]
             down_timestamps = data_frame.td[data_frame.action_type == 0]
 
+        if crop != 'no':
+            duration = math.ceil(data_frame.td.iloc[-2])
+        else:
+            duration = math.ceil(data_frame.td.iloc[-1])
+
+        if len(raise_timestamps) == 0 or len(down_timestamps) == 0:
+            # Dwell time requires paired touch-down (0) and touch-up (1) events (ADR-0004).
+            return float('nan'), duration
+
         if len(raise_timestamps) == len(down_timestamps):
             at = np.mean(down_timestamps.values - raise_timestamps.values)
         else:
@@ -246,11 +279,6 @@ class FingerTappingProcessor:
             else:
                 at = np.mean(down_timestamps.values[:-(len(down_timestamps)-len(raise_timestamps))]
                              - raise_timestamps.values)
-
-        if crop != 'no':
-            duration = math.ceil(data_frame.td.iloc[-2])
-        else:
-            duration = math.ceil(data_frame.td.iloc[-1])
 
         return np.abs(at), duration
 

@@ -71,6 +71,51 @@ class FingerTappingProcessingTest(unittest.TestCase):
         ds, duration = self.ftp.dysmetria_score(ts)
         self.assertAlmostEqual(ds, 58.2339485875795, places=11)
 
+    def test_finger_tapping_opdc_single_event_adr0004(self):
+        """ADR-0004: single-event ft_opdc streams (action_type==1 only) extract cleanly."""
+        import math
+        import warnings
+        import pandas as pd
+
+        # 1. Analytical ground truth: 20 alternating taps every 0.25 s at (100,400) <-> (300,400)
+        n = 20
+        df = pd.DataFrame(
+            {
+                'td': [i * 0.25 for i in range(n)],
+                'action_type': [1.0] * n,
+                'x': [100.0 if i % 2 == 0 else 300.0 for i in range(n)],
+                'y': [400.0] * n,
+            }
+        )
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", RuntimeWarning)
+            feats = self.ftp.extract_features(df)
+
+        self.assertEqual(len(caught), 0, f"Unexpected RuntimeWarnings: {[str(w.message) for w in caught]}")
+        self.assertIsNotNone(feats)
+        self.assertEqual(
+            set(feats.keys()),
+            {
+                'frequency',
+                'mean_moving_time',
+                'incoordination_score',
+                'mean_alnt_target_distance',
+                'kinesia_scores',
+                'akinesia_times',
+            },
+        )
+        self.assertAlmostEqual(feats['mean_alnt_target_distance'], 200.0, places=9)
+        self.assertAlmostEqual(feats['incoordination_score'], 0.0, places=12)
+        self.assertEqual(feats['kinesia_scores'], n)
+        self.assertTrue(math.isnan(feats['akinesia_times']))
+
+        # 2. Bundled Track A OPDC finger-tapping fixture
+        ts_opdc = pdkit.FingerTappingTimeSeries().load('./tests/parity/fixtures/opdc_ft.csv', 'ft_opdc')
+        feats_opdc = self.ftp.extract_features(ts_opdc)
+        self.assertIsNotNone(feats_opdc)
+        self.assertGreater(feats_opdc['mean_alnt_target_distance'], 100.0)
+        self.assertEqual(feats_opdc['kinesia_scores'], 60)
+
 
 if __name__ == '__main__':
     unittest.main()
